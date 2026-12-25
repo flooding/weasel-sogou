@@ -2,6 +2,8 @@
 
 把 [小狼毫（Weasel）0.18.0 / Rime 1.18.0](https://github.com/rime/weasel) 调校成接近搜狗拼音使用习惯的一整套配置、词库、Lua 脚本与图形控制台，可直接使用或作为换机恢复包。
 
+> **换新电脑？** 解压发布包后双击 `一键安装配置.bat`，点「开始一键安装」，程序会自动装好小狼毫并完成全部配置（控制台与齿轮按钮所需的 Python、AutoHotkey 已随包自带，无需另装）。
+
 > 仓库名 `weasel-sogou` 为英文标识（GitHub 仓库名不支持中文），项目中文名即 **小狼毫-搜狗版**。
 
 ---
@@ -48,7 +50,7 @@
 | 关于 | 版本与目录信息 |
 
 - 任何改动保存后，后台自动执行 `WeaselDeployer.exe /deploy` → 重启 `WeaselServer`（约 4 秒）；右上角「立即生效」可手动触发，并会先自动保存未保存的短语原文。
-- 架构：零依赖 Python 标准库（`ThreadingHTTPServer`，监听 `127.0.0.1:18765`，不联网）→ `server.py`；前端单页 → `index.html`；部署兜底 → `deploy_helper.py`。
+- 架构：零依赖 Python 标准库（`ThreadingHTTPServer`，监听 `127.0.0.1:18765`，不联网）→ `server.py`；前端单页 → `index.html`；部署兜底 → `deploy_helper.py`；`控制台/runtime/` 内置精简便携 Python 3.13 与 AutoHotkey v1.1，换电脑免安装。
 
 ### 六、候选窗齿轮按钮（控制台入口）
 - 打字弹出候选窗时，顶行 `拼音 ^ < >` 右端会贴着一个 ⚙ 齿轮，**点击即打开小狼毫控制台**，不抢焦点、随候选窗隐藏。
@@ -61,8 +63,11 @@
 ```
 .
 ├─ README.md                     本文件
-├─ 使用说明.txt                  完整说明书（备份说明、恢复步骤、短语函数表、注意事项）
-├─ RESTORE.bat                   一键恢复脚本（装好小狼毫后双击）
+├─ 使用说明.txt                  完整说明书（备份说明、一键安装步骤、短语函数表、注意事项）
+├─ 一键安装配置.bat              换新电脑一键安装配置（双击运行：自动装小狼毫 + 写配置 + 部署 + 启动）
+├─ setup/setup.ps1               安装向导程序（WinForms 界面，由上面的 bat 调用）
+├─ installer/weasel-0.18.0.0-installer.exe  小狼毫 0.18.0 官方安装器（一键安装时自动静默调用）
+├─ RESTORE.bat                   老的恢复脚本（已装小狼毫时手工恢复用，留作备用）
 └─ rime_user/                    小狼毫用户目录（词库\），整个文件夹的副本
    ├─ weasel.custom.yaml          外观：竖排候选、深灰底、橙色高亮、微软雅黑
    ├─ default.custom.yaml         每页 9 候选、Shift 切换、方案列表
@@ -78,29 +83,47 @@
    ├─ 启动小狼毫控制台.bat        打开控制台
    ├─ 编辑自定义短语.bat          记事本编辑固定短语并自动部署
    └─ 控制台/
-      ├─ server.py               本地服务（设置读写、部署、备份、工具入口）
+      ├─ server.py               本地服务（设置读写、部署、备份、工具入口；自动适配任意安装路径）
       ├─ index.html              控制台界面（单文件）
       ├─ deploy_helper.py        部署失败时的新进程兜底
-      └─ 小狼毫齿轮.ahk          候选窗齿轮按钮（AutoHotkey v1.1）
+      ├─ 小狼毫齿轮.ahk          候选窗齿轮按钮（AutoHotkey v1.1）
+      └─ runtime/
+         ├─ python/              精简便携 Python 3.13（约 12 MB，不写注册表 / 不改 PATH）
+         └─ AutoHotkeyU64.exe    便携 AutoHotkey v1.1
 ```
 
 ---
 
 ## 安装与恢复
 
-### 方法一：一键恢复包（推荐）
-1. 到本仓库的 **Releases** 下载 `weasel_rime_backup_20261225.zip`，解压到任意文件夹（不要在压缩包内直接双击）。
-2. 双击 `installer/weasel-0.18.0.0-installer.exe` 安装小狼毫 0.18.0（一路下一步）。
-3. 双击 `RESTORE.bat`：自动检测用户目录（注册表 `HKCU\Software\Rime\Weasel\RimeUserDir`，未指定则 `%APPDATA%\Rime`）→ 复制配置/词库/脚本/学习记录 → 部署词库（约 1~2 分钟）→ 启动服务。完成后 `Win+空格` 选"小狼毫"，输入 `d` 即可试用。
+### 方法一：一键安装配置（推荐，换新电脑就用这个）
+1. 到本仓库的 **Releases** 下载 `weasel_rime_backup_20261225.zip`（或直接克隆本仓库），把整个包解压到任意文件夹（任意盘、桌面、U 盘均可）。
+2. 双击 **`一键安装配置.bat`**，在用户账户控制（UAC）提示里点「是」（安装输入法需要管理员权限）。
+3. 在打开的「小狼毫-搜狗版 · 一键安装配置」小窗口里点 **「开始一键安装」**，等 1~2 分钟跑完即可。
 
-> **注意：恢复包不是绿色软件。** zip 可解压到任意位置（任意盘、U 盘、中文或带空格路径均可），但它是备份恢复包而非便携输入法：必须先安装小狼毫（包内附安装器），再由 `RESTORE.bat` 把 `rime_user/` 复制进本机用户目录并重新部署后才生效，不能解压后直接运行。若换机后把小狼毫装在非常见位置（非 `C://` 或 `D://Program Files`），`RESTORE.bat` 可能提示找不到 `WeaselDeployer.exe`，此时手动到安装目录运行一次 `WeaselDeployer.exe /deploy` 即可。
+它会自动完成：
+- 检测本机是否已装小狼毫；没有就用包内官方安装器静默安装（有 D 盘默认装 `D:\Program Files\Rime\weasel-0.18.0`，否则装 `C:\Program Files\Rime\weasel-0.18.0`），并调用 `WeaselSetup.exe /s` 注册「简体中文 - 小狼毫」输入法；
+- 把 `rime_user/` 的配置、搜狗词库、符号、短语、`rime.lua`、选词记忆、控制台及自带运行环境复制到用户目录（默认 `%APPDATA%\Rime`，普通权限可写；已装过则沿用原用户目录）；
+- 按本机实际目录修正 `小狼毫齿轮.ahk` 里的控制台路径，创建「启动」自启快捷方式、开始菜单「小狼毫-搜狗版」以及桌面「小狼毫控制台」快捷方式；
+- 调用 `WeaselDeployer.exe /deploy` 部署词库、重启 `WeaselServer.exe`，随后启动齿轮按钮与控制台窗口。
 
-### 方法二：手动复制
-把小狼毫装好后，将本仓库 `rime_user/` 里的全部内容复制到你的用户目录（`词库\`），再执行"重新部署"（托盘右键或 `WeaselDeployer.exe /deploy`），并重启 `WeaselServer.exe`。
+完成后按 `Win+空格` 选「小狼毫」，输入 `d` 即可看到候选；打字时点候选窗右上角 ⚙，或双击桌面「小狼毫控制台」就能打开控制台。程序可重复运行（修复 / 重新配置）；过程日志显示在窗口下方并写入 `%TEMP%\weasel-sogou-setup.log`。也可以命令行静默运行（管理员 PowerShell 里）：`powershell -ExecutionPolicy Bypass -File setup\setup.ps1 -Silent`。
 
-### 可选组件依赖
-- **控制台**：Python 3（`pythonw.exe` 在 PATH 即可；启动 bat 找不到时会自动扫描常见安装目录）+ Edge 浏览器（无 Edge 则退回默认浏览器）。Python 仅用标准库，无需 pip 安装。
-- **齿轮按钮**：AutoHotkey v1.1（`C:\Program Files\AutoHotkey\AutoHotkeyU64.exe`）。新机器需自行把 `控制台/小狼毫齿轮.ahk` 建一个快捷方式到「启动」文件夹。
+> **说明：恢复包仍然不是"绿色软件"** —— 输入法必须装进系统（写注册表、注册 TSF）才能用，不能在压缩包里直接运行；但换电脑原本要手工做的步骤（装小狼毫、注册输入法、写配置、改路径、建快捷方式、部署、启动）现在都由「一键安装配置」自动完成，解压位置任意。
+
+### 方法二：老的 RESTORE.bat 手工恢复（备用）
+1. 先自行双击 `installer/weasel-0.18.0.0-installer.exe` 安装小狼毫 0.18.0（一路下一步）。
+2. 双击 `RESTORE.bat`：自动检测用户目录（注册表 `HKCU\Software\Rime\Weasel\RimeUserDir`，未指定则 `%APPDATA%\Rime`）→ 复制配置/词库/脚本/学习记录 → 部署词库（约 1~2 分钟）→ 启动服务。
+   它只负责复制与部署，控制台/齿轮的路径适配与快捷方式需自己处理，建议直接用方法一。
+
+### 方法三：手动复制
+把小狼毫装好后，将本仓库 `rime_user/` 里的全部内容复制到你的用户目录，再执行"重新部署"（托盘右键或 `WeaselDeployer.exe /deploy`），并重启 `WeaselServer.exe`。
+
+### 运行环境与依赖
+- **控制台**：无需另装 Python —— `rime_user/控制台/runtime/python/` 自带精简的便携 Python 3.13（只用标准库，约 12 MB，不写注册表、不改 PATH）；电脑本身装了 Python 3 也能用。窗口优先用系统自带 Edge 的 `--app` 模式（没有 Edge 时退回默认浏览器打开 `http://127.0.0.1:18765/`）。
+- **齿轮按钮**：无需另装 AutoHotkey —— `控制台/runtime/AutoHotkeyU64.exe` 自带 v1.1；一键安装会自动创建「启动」快捷方式。
+- **系统**：Windows 10 / 11（64 位）；首次安装需要管理员权限。
+- **路径自适应**：控制台从注册表 `WeaselRoot` 找到安装目录，用户目录跟随自身位置，因此装在 C 盘、D 盘或 `%APPDATA%\Rime` 任意位置都能用；备份与 OneDrive 目录也会自动探测（找不到 OneDrive 时备份只保存在 `用户目录\备份`）。
 
 ---
 
@@ -122,7 +145,8 @@
 - 本仓库为**公开（Public）** 仓库，内含作者个人搜狗词库（`sogou_user.dict.yaml`）、选词记录（`last_pick.txt`）与用户学习数据（`luna_pinyin.userdb`），仅作配置示例与换机备份之用；若您要基于本仓库再公开分发自己的改版，建议先移除这三处个人数据。
 - `build/`、`控制台/.edge-profile/` 等编译产物与运行时缓存不纳入版本管理（见 `.gitignore`），恢复后由小狼毫自动重新生成。
 - 外观与字号基于本机 100% 缩放的 1080P 屏调校；若换分辨率/缩放，可在控制台「外观」里微调，齿轮位置可在 `.ahk` 顶部参数微调。
-- `RESTORE.bat` 与词库迁移脚本为批处理，不同 Windows 语言版本请以管理员身份运行尝试。
+- `RESTORE.bat`、`一键安装配置.bat` 与各启动脚本为批处理 / PowerShell，建议右键「以管理员身份运行」`一键安装配置.bat`（直接双击也会自动请求提权）。
+- 控制台自带的便携运行环境：Python 3.13（PSF License，见 `runtime/python/LICENSE.txt`）与 AutoHotkey v1.1（GPLv2），仅用于离线运行控制台与齿轮脚本；如果电脑已装好这些环境，可删除 `runtime/` 目录（启动脚本会自动改用系统 Python）。
 
 ## 致谢
 - [Rime / librime](https://github.com/rime/librime) 与 [Weasel 小狼毫](https://github.com/rime/weasel)（LGPL）—— 输入法内核与前端
