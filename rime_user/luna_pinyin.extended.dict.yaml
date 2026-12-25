@@ -1,0 +1,11 @@
+# 朙月拼音扩充主词典：原有系统词典 + 搜狗用户词库
+---
+name: luna_pinyin.extended
+version: "1.0"
+sort: by_weight
+use_preset_vocabulary: true
+import_tables:
+  - luna_pinyin
+  - sogou_user
+  - sogou_symbols
+...

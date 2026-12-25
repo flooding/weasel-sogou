@@ -1,0 +1,93 @@
+# Weasel 外观：搜狗输入法暗色风格（竖排候选 + 顶部拼音 + 橙色高亮）
+patch:
+  "style/horizontal": false            # 候选词竖排：自上而下逐项排列
+  "style/inline_preedit": false        # 拼音显示在候选窗顶部一行（与搜狗一致）
+  "style/layout/min_width": 120
+
+  # ---- 配色：深灰底 + 白字 + 橙色高亮（无高亮色块，只变文字颜色）----
+  # 注意：Weasel 的颜色是 0xBBGGRR（COLORREF），橙色的字节序是 0x3070F0
+  "style/color_scheme": sogou_dark
+  "style/color_scheme_dark": sogou_dark
+  "preset_color_schemes/sogou_dark":
+    name: "搜狗暗色"
+    author: "custom"
+    back_color: 0x202020
+    border_color: 0x202020
+    shadow_color: 0x66000000
+    text_color: 0xE8E8E8
+    hilited_text_color: 0xE8E8E8
+    candidate_text_color: 0xE0E0E0
+    comment_text_color: 0x9A9A9A
+    label_color: 0xD8D8D8
+    hilited_label_color: 0x3070F0
+    hilited_comment_text_color: 0x3070F0
+    hilited_candidate_text_color: 0x3070F0
+    hilited_candidate_back_color: 0x202020
+    hilited_candidate_border_color: 0x202020
+    hilited_mark_color: 0x3070F0
+    prevpage_color: 0xB0B0B0
+    nextpage_color: 0xB0B0B0
+
+  # ---- 字体与字号（微软雅黑 UI，接近搜狗观感）----
+  "style/font_face": "Microsoft YaHei UI"
+  "style/font_point": 22
+  "style/label_font_face": "Microsoft YaHei UI"
+  "style/label_font_point": 22
+  "style/comment_font_face": "Microsoft YaHei UI"
+  "style/comment_font_point": 12
+  "style/label_format": "%s "          # 序号后不加点，只留空格
+
+  # ---- 间距、圆角与阴影 ----
+  "style/layout/corner_radius": 8
+  "style/layout/round_corner": 8
+  "style/layout/margin_x": 16
+  "style/layout/margin_y": 12
+  "style/layout/spacing": 8
+  "style/layout/candidate_spacing": 8
+  "style/layout/hilite_padding": 4
+  "style/layout/hilite_spacing": 6
+  "style/layout/border_width": 0
+  "style/layout/shadow_radius": 8
+  "style/layout/shadow_offset_x": 0
+  "style/layout/shadow_offset_y": 2
+
+  # ---- 控制台可切换的另外两套配色（在 小狼毫控制台 → 外观 里选择）----
+  "preset_color_schemes/sogou_light":
+    name: "搜狗浅色"
+    author: "custom"
+    back_color: 0xF7F7F7
+    border_color: 0xE0E0E0
+    shadow_color: 0x55000000
+    text_color: 0x222222
+    hilited_text_color: 0x222222
+    candidate_text_color: 0x333333
+    comment_text_color: 0x999999
+    label_color: 0x666666
+    hilited_label_color: 0x3070F0
+    hilited_comment_text_color: 0x3070F0
+    hilited_candidate_text_color: 0x3070F0
+    hilited_candidate_back_color: 0xF7F7F7
+    hilited_candidate_border_color: 0xF7F7F7
+    hilited_mark_color: 0x3070F0
+    prevpage_color: 0x888888
+    nextpage_color: 0x888888
+
+  "preset_color_schemes/sogou_night":
+    name: "搜狗深蓝"
+    author: "custom"
+    back_color: 0x3E2A1E
+    border_color: 0x3E2A1E
+    shadow_color: 0x66000000
+    text_color: 0xF2F2F2
+    hilited_text_color: 0xF2F2F2
+    candidate_text_color: 0xD8D8D8
+    comment_text_color: 0x99A0AC
+    label_color: 0xB8C2D4
+    hilited_label_color: 0x3070F0
+    hilited_comment_text_color: 0x3070F0
+    hilited_candidate_text_color: 0x3070F0
+    hilited_candidate_back_color: 0x3E2A1E
+    hilited_candidate_border_color: 0x3E2A1E
+    hilited_mark_color: 0x3070F0
+    prevpage_color: 0x8A94A6
+    nextpage_color: 0x8A94A6

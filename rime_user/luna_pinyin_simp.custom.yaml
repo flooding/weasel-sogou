@@ -1,0 +1,43 @@
+# 简体拼音方案：扩充词典（系统词库 + 搜狗用户词库）+ 搜狗已开启的模糊音 + 首字母简拼
+# 注意：顺序很重要——模糊音规则必须排在 abbrev（简拼）之前，
+#       否则 abbrev 之后追加的 derive 会让简拼失效、导致单字母输入没有候选。
+patch:
+  "translator/dictionary": luna_pinyin.extended
+  "speller/algebra":
+    # ---- 1. 模糊音（与搜狗已开启的 8 组一致）----
+    - derive/^([zcs])h/$1/            # 翘舌→平舌：zh/ch/sh → z/c/s
+    - derive/^([zcs])([^h])/$1h$2/    # 平舌→翘舌：z/c/s → zh/ch/sh
+    - derive/([ei])n$/$1ng/           # 前鼻音→后鼻音：en→eng, in→ing
+    - derive/([ei])ng$/$1n/           # 后鼻音→前鼻音：eng→en, ing→in
+    - derive/^(.*)an$/$1ang/          # an→ang（含 ian→iang、uan→uang）
+    - derive/^(.*)ang$/$1an/          # ang→an（含 iang→ian、uang→uan）
+    # ---- 2. 首字母简拼（必须在模糊音之后）----
+    - abbrev/^([a-z]).+$/$1/          # 单字母简拼：d → 的/都/到…
+    - abbrev/^([zcs]h).+$/$1/         # zh/ch/sh 双字母简拼
+    # ---- 3. 容错拼写（沿用系统预设）----
+    - derive/^([nl])ve$/$1ue/correction
+    - derive/^([jqxy])u/$1v/correction
+    - derive/un$/uen/correction
+    - derive/ui$/uei/correction
+    - derive/iu$/iou/correction
+    # ---- 4. 按键容错（沿用系统预设）----
+    - derive/([aeiou])ng$/$1gn/correction
+    - derive/([dtngkhrzcs])o(u|ng)$/$1o/correction
+    - derive/ong$/on/correction
+    - derive/ao$/oa/correction
+    - derive/([iu])a(o|ng?)$/a$1$2/correction
+    # ---- 4.5 搜狗式拼音纠错（对应搜狗“纠错设置”的 5 项：gn/mg/iou/uei/uen）----
+    # 原理：speller/algebra 是作用在词典“标准拼音”上的，把标准拼音派生出常见手误写法作为
+    # 等价输入，所以规则要写成「标准拼写 → 手误拼写」，而不是反过来。
+    #   gn  => ng ：上面第 3 节既有的 derive/([aeiou])ng$/$1gn   已覆盖（ling → lign）
+    #   iou => iu ：上面第 3 节既有的 derive/iu$/iou            已覆盖（qiu → qiou）
+    #   uei => ui ：上面第 3 节既有的 derive/ui$/uei            已覆盖（tui → tuei）
+    #   uen => un ：上面第 3 节既有的 derive/un$/uen            已覆盖（kun → kuen）
+    #   mg  => ng ：原方案没有，补这一条（hong → homg；对 ang/eng/ing/ong 都适用）
+    - derive/([aeiou])ng$/$1mg/correction
+    # ---- 5. 搜狗风格动态短语（rime.lua：jintian→日期、xianzai→时间、xingqi→星期）----
+  "engine/translators/+":
+    - lua_translator@date_time
+    - lua_translator@sogou_phrase
+  "engine/filters/+":
+    - lua_filter@promote_dynamic

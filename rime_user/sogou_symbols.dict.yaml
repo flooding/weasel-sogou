@@ -1,0 +1,84 @@
+# 搜狗输入法风格「符号候选」词典
+# 说明：给符号配上对应的拼音编码，输入拼音时符号会作为候选词出现（排位由权重控制）。
+# 用法：输入 shang → 候选里出现 ↑；xia → ↓；zuo → ←；you → →，其余同理。
+# 想增删符号：照格式「符号<Tab>拼音<Tab>权重」写一行即可（权重越大排得越前），改完重新部署。
+
+---
+name: sogou_symbols
+version: "1.0"
+sort: by_weight
+...
+
+# ============ 一、方向箭头（搜狗原生符号候选） ============
+↑	shang	5000
+↓	xia	1500
+←	zuo	7000
+→	you	5200
+↖	zuoshang	400
+↗	youshang	600
+↙	zuoxia	400
+↘	youxia	400
+↕	shangxia	400
+↔	zuoyou	400
+
+# ============ 二、带圈数字序号 ①~⑩ ============
+①	yi	3000
+②	er	3000
+③	san	3000
+④	si	3000
+⑤	wu	3000
+⑥	liu	3000
+⑦	qi	3000
+⑧	ba	3000
+⑨	jiu	3000
+⑩	shi	3000
+
+# ============ 三、数学符号 ============
++	jia	4200
+-	jian	7000
+×	cheng	3500
+÷	chu	4500
+=	dengyu	1000
+≠	budengyu	1000
+≈	yuedengyu	1000
+>	dayu	1000
+<	xiaoyu	1000
+≥	dayudengyu	1000
+≤	xiaoyudengyu	1000
+±	zhengfuhao	1000
+√	dui	800
+×	cuo	800
+∵	yinwei	1000
+∴	suoyi	1000
+∈	shuyu	1000
+∫	jifen	1000
+∞	wuqiong	1000
+∞	wuqiongda	1000
+π	pai	800
+≡	hengdengyu	1000
+²	pingfang	1000
+³	lifang	1000
+⊥	chuizhi	1000
+∥	pingxing	1000
+△	sanjiaoxing	1000
+∠	jiao	500
+
+# ============ 四、单位与货币 ============
+￥	renminbi	1000
+￥	rmb	1000
+$	meiyuan	1000
+€	ouyuan	1000
+£	yingbang	1000
+℃	sheshidu	1000
+℉	huashidu	1000
+‰	qianfenhao	1000
+㎡	pingfangmi	1000
+㎥	lifangmi	1000
+
+# ============ 五、其他常用符号 ============
+★	xingxing	500
+☆	xingxing	500
+♂	nan	300
+♀	nv	300
+♪	yinfu	1000
+♫	yinfu	1000

@@ -1,0 +1,913 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>小狼毫控制台</title>
+<style>
+:root{
+  --accent:#f56a00; --accent-soft:#fff1e6; --bg:#f4f5f7; --card:#ffffff;
+  --text:#1f2329; --sub:#8b9099; --line:#eef0f3; --hover:#f6f7f9;
+}
+*{box-sizing:border-box}
+html,body{height:100%}
+body{margin:0;background:var(--bg);color:var(--text);
+  font:14px/1.5 "Microsoft YaHei UI","Microsoft YaHei","Segoe UI",sans-serif;
+  -webkit-font-smoothing:antialiased}
+button{font-family:inherit}
+.app{display:flex;height:100vh;overflow:hidden}
+
+/* ---------- 侧栏 ---------- */
+.side{width:214px;flex:0 0 214px;background:#fff;border-right:1px solid var(--line);
+  display:flex;flex-direction:column;padding:18px 12px 14px}
+.brand{display:flex;align-items:center;gap:10px;padding:2px 8px 16px}
+.logo{width:34px;height:34px;border-radius:10px;background:linear-gradient(135deg,#ff8a2a,#f45b00);
+  color:#fff;font-weight:700;font-size:17px;display:flex;align-items:center;justify-content:center;
+  box-shadow:0 3px 8px rgba(245,106,0,.28)}
+.brand b{font-size:15px;display:block;line-height:1.25}
+.brand small{color:var(--sub);font-size:11px}
+nav{display:flex;flex-direction:column;gap:2px}
+nav button{display:flex;align-items:center;gap:10px;width:100%;border:0;background:transparent;
+  padding:9px 12px;border-radius:10px;color:#4a4f57;font-size:14px;cursor:pointer;text-align:left}
+nav button:hover{background:var(--hover)}
+nav button.on{background:#f1f2f5;color:#111;font-weight:600}
+nav button.on .ic{color:var(--accent)}
+.ic{width:18px;height:18px;flex:0 0 18px}
+.side-foot{margin-top:auto;padding:10px 10px 2px;font-size:12px;color:var(--sub);line-height:1.5;
+  border-top:1px solid var(--line);min-height:42px}
+.side-foot.ok{color:#3a8a4b}.side-foot.bad{color:#c8452c}.side-foot.busy{color:var(--accent)}
+.spin{display:inline-block;width:11px;height:11px;border:2px solid #f3c9a8;border-top-color:var(--accent);
+  border-radius:50%;animation:sp .8s linear infinite;vertical-align:-1px;margin-right:4px}
+@keyframes sp{to{transform:rotate(360deg)}}
+
+/* ---------- 主区 ---------- */
+main{flex:1;display:flex;flex-direction:column;min-width:0}
+.topbar{display:flex;align-items:center;justify-content:space-between;padding:22px 34px 6px}
+.topbar h1{margin:0;font-size:20px;font-weight:600}
+.topbar .right{display:flex;align-items:center;gap:12px}
+.srv{display:flex;align-items:center;gap:6px;color:var(--sub);font-size:12px}
+.dot{width:8px;height:8px;border-radius:50%;background:#c9cdd4;display:inline-block}
+.dot.on{background:#3fb950}.dot.off{background:#d9534f}
+.view{flex:1;overflow-y:auto;padding:12px 34px 46px}
+.view::-webkit-scrollbar{width:9px}
+.view::-webkit-scrollbar-thumb{background:#d9dce1;border-radius:6px;border:2px solid var(--bg)}
+
+.sec-title{font-size:12px;color:var(--sub);margin:18px 2px 8px;letter-spacing:.3px}
+.card{background:var(--card);border-radius:14px;padding:4px 22px;margin-bottom:4px;
+  box-shadow:0 1px 2px rgba(20,24,31,.035)}
+.card.pad{padding:18px 22px}
+.row{display:flex;align-items:center;justify-content:space-between;gap:18px;padding:14px 0;
+  border-bottom:1px solid var(--line)}
+.row:last-child{border-bottom:0}
+.rt .t{font-size:14.5px;color:var(--text)}
+.rt .d{font-size:12px;color:var(--sub);margin-top:3px;line-height:1.55;max-width:660px}
+.row .grow{flex:1;min-width:0}
+
+/* 开关 */
+.sw{width:44px;height:24px;border-radius:12px;background:#d7dbe0;border:0;position:relative;cursor:pointer;
+  transition:background .18s;flex:0 0 44px;padding:0}
+.sw::after{content:"";position:absolute;top:2px;left:2px;width:20px;height:20px;border-radius:50%;
+  background:#fff;box-shadow:0 1px 3px rgba(0,0,0,.25);transition:transform .18s}
+.sw.on{background:var(--accent)}
+.sw.on::after{transform:translateX(20px)}
+
+/* 分段 */
+.seg{display:flex;background:#f1f2f5;border-radius:10px;padding:3px;gap:2px;flex:0 0 auto}
+.seg button{border:0;background:transparent;padding:6px 16px;border-radius:8px;cursor:pointer;
+  font-size:13px;color:#555}
+.seg button.on{background:#fff;color:var(--text);font-weight:600;box-shadow:0 1px 2px rgba(0,0,0,.08)}
+
+/* 步进 */
+.stepper{display:flex;align-items:center;gap:2px;background:#f1f2f5;border-radius:10px;padding:3px}
+.stepper button{width:30px;height:28px;border:0;border-radius:8px;background:transparent;font-size:16px;
+  cursor:pointer;color:#444}
+.stepper button:hover{background:#fff}
+.stepper span{min-width:34px;text-align:center;font-weight:600;font-size:15px}
+
+/* 主题卡 */
+.theme-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:12px}
+.theme-card{border:1.5px solid #eceef2;border-radius:12px;padding:12px;cursor:pointer;background:#fff;
+  position:relative;transition:border-color .15s, box-shadow .15s}
+.theme-card:hover{border-color:#dfe3e8}
+.theme-card.sel{border-color:var(--accent);box-shadow:0 0 0 3px rgba(245,106,0,.10)}
+.theme-card .sw-box{height:64px;border-radius:8px;display:flex;align-items:center;justify-content:center;
+  gap:10px;font-size:15px;margin-bottom:10px}
+.theme-card .nm{font-size:13.5px;font-weight:600}
+.theme-card .ds{font-size:11.5px;color:var(--sub);margin-top:2px;line-height:1.45}
+.theme-card .tick{position:absolute;top:8px;right:8px;width:18px;height:18px;border-radius:50%;
+  background:var(--accent);color:#fff;font-size:12px;display:none;align-items:center;justify-content:center}
+.theme-card.sel .tick{display:flex}
+
+/* 候选窗预览 */
+.preview{display:flex;flex-direction:column;align-items:center;gap:8px;padding:20px 10px 14px}
+.pv{display:inline-flex;flex-direction:column;background:var(--pvbg);color:var(--pvfg);
+  border-radius:10px;padding:10px 14px;box-shadow:0 8px 22px rgba(0,0,0,.22);gap:6px;min-width:150px;
+  line-height:1.35}
+.pv.hz{flex-direction:row;align-items:center;gap:16px;min-width:0}
+.pv-pre{font-size:.74em;opacity:.82;letter-spacing:.4px}
+.pv-items{display:flex;flex-direction:column;gap:5px}
+.pv.hz .pv-items{flex-direction:row;gap:15px}
+.pv-it{display:flex;gap:7px;align-items:center;padding:1px 5px;border-radius:6px}
+.pv-n{opacity:.78}
+.pv-it.hl,.pv-it.hl .pv-n{color:var(--pvhl)}
+.pv-tip{font-size:12px;color:var(--sub)}
+.th-sogou_dark{--pvbg:#202020;--pvfg:#dedede;--pvhl:#f07030}
+.th-sogou_light{--pvbg:#f7f7f7;--pvfg:#333333;--pvhl:#e05a00}
+.th-sogou_night{--pvbg:#1e2a3e;--pvfg:#d8e0ea;--pvhl:#f07030}
+.chips{display:flex;gap:8px;justify-content:center;flex-wrap:wrap;margin:2px 0 6px}
+.chip{font-size:12px;padding:2px 10px;border-radius:20px;background:#e9ebef;color:#666}
+.chip.on{background:var(--accent-soft);color:#c25400}
+.chip.ghost{background:transparent;color:var(--sub)}
+
+/* 字号控制 */
+.fontctl{display:flex;align-items:center;gap:12px;flex:0 0 auto}
+.fontctl input[type=range]{width:180px;accent-color:var(--accent)}
+.fontctl span{min-width:26px;text-align:center;font-weight:600}
+
+/* 按钮 */
+.btn{border:1px solid #dfe2e7;background:#fff;color:#333;border-radius:9px;padding:7px 15px;font-size:13px;
+  cursor:pointer;white-space:nowrap}
+.btn:hover{border-color:#cdd1d8;background:#fafbfc}
+.btn.primary{background:var(--accent);border-color:var(--accent);color:#fff;font-weight:600}
+.btn.primary:hover{background:#e35f00;border-color:#e35f00}
+.btn.small{padding:4px 10px;font-size:12px;border-radius:7px}
+.btn.danger{color:#c8452c}
+.btn:disabled{opacity:.55;cursor:default}
+
+/* 表格 */
+.tbl{width:100%;border-collapse:collapse;font-size:13px}
+.tbl th{text-align:left;color:var(--sub);font-weight:500;font-size:12px;padding:10px 8px;border-bottom:1px solid var(--line)}
+.tbl td{padding:9px 8px;border-bottom:1px solid var(--line);vertical-align:middle}
+.tbl tr:last-child td{border-bottom:0}
+.tbl td.ops{white-space:nowrap;text-align:right}
+.tbl td.ops .btn{margin-left:6px}
+.tbl .code{font-family:Consolas,"Courier New",monospace;background:#f3f4f6;padding:1px 7px;border-radius:5px;font-size:12.5px}
+.tag{display:inline-block;font-size:11px;padding:0 6px;border-radius:4px;background:var(--accent-soft);color:#c25400;
+  margin-right:6px;vertical-align:1px}
+.raw{font-family:Consolas,monospace;font-size:12.5px;word-break:break-all;line-height:1.5}
+.empty{padding:22px 8px;color:var(--sub);font-size:13px;text-align:center}
+
+/* 表单 */
+.formline{display:flex;gap:8px;padding:14px 0;flex-wrap:wrap;align-items:center;border-top:1px solid var(--line)}
+.formline input{border:1px solid #dcdfe4;border-radius:9px;padding:7px 11px;font-size:13px;outline:none;
+  font-family:inherit;background:#fff;min-width:0}
+.formline input:focus{border-color:var(--accent);box-shadow:0 0 0 3px rgba(245,106,0,.10)}
+.formline input.flex{flex:1;min-width:180px}
+.formline input.short{width:110px}
+.formline input.tiny{width:74px}
+.formhint{font-size:12px;color:var(--sub);padding:2px 0 12px}
+
+/* 原文编辑 / 短语模式切换 */
+.mode-bar{display:flex;align-items:center;justify-content:space-between;gap:16px;margin:6px 2px 4px;
+  padding:14px 18px;background:#fff;border-radius:14px;box-shadow:0 1px 2px rgba(20,24,31,.035)}
+.mode-bar .mt{font-size:14px}
+.mode-bar .md{font-size:12px;color:var(--sub);margin-top:4px;line-height:1.6;max-width:660px}
+.mode-bar code{font-family:Consolas,monospace;background:#f3f4f6;padding:1px 5px;border-radius:4px;font-size:12px}
+.rawedit{width:100%;min-height:160px;border:1px solid #dcdfe4;border-radius:10px;padding:12px 14px;
+  font:12.5px/1.7 Consolas,"Microsoft YaHei UI",monospace;resize:vertical;outline:none;background:#fbfcfd;
+  color:#222;tab-size:4;white-space:pre;overflow:auto;display:block}
+.rawedit:focus{border-color:var(--accent);box-shadow:0 0 0 3px rgba(245,106,0,.10);background:#fff}
+.rawedit.dirty{border-color:#f0a26a;background:#fffaf6}
+.editor-bar{display:flex;align-items:center;flex-wrap:wrap;gap:10px;padding:10px 0 14px}
+.editor-bar .status{font-size:12px;color:var(--sub);line-height:1.6}
+
+/* 工具列表 */
+.tool-note{font-size:12px;color:var(--sub);line-height:1.65;padding:10px 4px 0}
+.tool-note code{font-family:Consolas,monospace;background:#f3f4f6;padding:1px 5px;border-radius:4px}
+
+/* 搜索框 */
+.search{border:1px solid #dcdfe4;border-radius:9px;padding:7px 12px;font-size:13px;width:230px;outline:none}
+.search:focus{border-color:var(--accent)}
+
+/* 统计 */
+.stat-grid{display:grid;grid-template-columns:repeat(4,1fr);gap:12px;margin-bottom:4px}
+.stat{background:#fff;border-radius:14px;padding:16px 18px;box-shadow:0 1px 2px rgba(20,24,31,.035)}
+.stat b{display:block;font-size:21px;font-weight:600;letter-spacing:-.3px}
+.stat span{font-size:12px;color:var(--sub)}
+
+/* 打开位置 */
+.open-grid{display:flex;flex-wrap:wrap;gap:8px;padding:16px 0}
+
+/* 函数表 */
+.fn-tbl{width:100%;border-collapse:collapse;font-size:12.5px;margin:6px 0 16px}
+.fn-tbl td,.fn-tbl th{padding:5px 8px;border-bottom:1px solid var(--line);text-align:left}
+.fn-tbl th{color:var(--sub);font-weight:500;font-size:12px}
+.fn-tbl code{font-family:Consolas,monospace;color:#b34a00}
+details{border-top:1px solid var(--line);padding:12px 0 4px}
+details summary{cursor:pointer;font-size:13px;color:#444;outline:none}
+details summary b{color:var(--accent)}
+
+/* toast */
+#toast{position:fixed;left:50%;bottom:34px;transform:translateX(-50%) translateY(14px);background:#24282f;color:#fff;
+  padding:10px 18px;border-radius:10px;font-size:13px;opacity:0;pointer-events:none;transition:.22s;z-index:99;
+  max-width:70vw;box-shadow:0 8px 24px rgba(0,0,0,.22)}
+#toast.show{opacity:1;transform:translateX(-50%) translateY(0)}
+#toast.err{background:#b93a26}
+
+.about p{margin:8px 0;color:#444;line-height:1.7}
+.about code{background:#f3f4f6;padding:1px 6px;border-radius:5px;font-family:Consolas,monospace;font-size:12.5px}
+.pathline{font-family:Consolas,monospace;font-size:12px;color:#555;word-break:break-all}
+.bk-size{font-weight:600;margin-bottom:8px}
+.bk-size small{font-weight:400;color:var(--sub)}
+</style>
+</head>
+<body>
+<div class="app">
+  <aside class="side">
+    <div class="brand">
+      <div class="logo">狼</div>
+      <div><b>小狼毫 控制台</b><small>Rime · Weasel 0.18.0</small></div>
+    </div>
+    <nav id="nav"></nav>
+    <div class="side-foot" id="deployPill"></div>
+  </aside>
+  <main>
+    <div class="topbar">
+      <h1 id="pageTitle">输入</h1>
+      <div class="right">
+        <span class="srv"><i class="dot" id="srvDot"></i>输入法服务</span>
+        <button class="btn" data-deploy>立即生效</button>
+      </div>
+    </div>
+    <div class="view" id="view"></div>
+  </main>
+</div>
+<div id="toast"></div>
+
+<script>
+/* ============================== 基础 ============================== */
+const NAV = [
+  ['input','输入'],['look','外观'],['keys','快捷键'],['phrase','短语'],
+  ['dict','词库与符号'],['memory','选词记忆'],['maint','维护与备份'],['tools','小狼毫工具'],['about','关于']
+];
+const TITLES = {input:'输入',look:'外观',keys:'快捷键',phrase:'自定义短语',dict:'词库与符号',
+  memory:'选词记忆',maint:'维护与备份',tools:'小狼毫工具',about:'关于'};
+const ICONS = {
+  input:'<rect x="2.5" y="6" width="19" height="12" rx="2.5"/><path d="M6 10h.01M9.5 10h.01M13 10h.01M16.5 10h.01M8 13.5h8"/>',
+  look:'<circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="3.2"/><path d="M12 3v2.5M12 18.5V21M3 12h2.5M18.5 12H21"/>',
+  keys:'<rect x="2.5" y="2.5" width="19" height="19" rx="3"/><path d="M7 9h10M7 15h5"/>',
+  phrase:'<path d="M6 3h9l4 4v14H6z"/><path d="M15 3v4h4M9 12h7M9 16h5"/>',
+  dict:'<path d="M4.5 5a2 2 0 012-2h12.5v18H6.5a2 2 0 01-2-2z"/><path d="M8.5 7.5h7M8.5 11h5"/>',
+  memory:'<circle cx="12" cy="12" r="9"/><path d="M12 7.5V12l3 2"/>',
+  maint:'<path d="M14.5 6.5a4 4 0 10-5 5L4 17l3 3 5.5-5.5a4 4 0 005-5l-2.5 2.5-2-2z"/>',
+  tools:'<rect x="3" y="8" width="18" height="12" rx="2"/><path d="M9 8V6a2 2 0 012-2h2a2 2 0 012 2v2M3 13h18M10 13v2h4v-2"/>',
+  about:'<circle cx="12" cy="12" r="9"/><path d="M12 11v5M12 8h.01"/>'
+};
+const FUNCS = [
+  ['$year','2026','四位年份'],['$year_yy','26','两位年份'],['$year_cn','二〇二六','逐位中文数字'],
+  ['$year_yy_cn','二六','两位中文年份'],['$month','12','月份'],['$month_mm','12','两位月份'],
+  ['$month_cn','十二','中文月份'],['$day','25','日'],['$day_dd','25','两位日'],['$day_cn','二十五','中文日'],
+  ['$weekday','5','星期几（0=周日）'],['$weekday_cn','星期五','中文星期'],['$weekday_en','Fri','英文星期'],
+  ['$fullhour','15','24 小时制小时'],['$fullhour_hh','15','两位 24 小时'],['$fullhour_cn','十五','中文小时'],
+  ['$halfhour','3','12 小时制小时'],['$halfhour_hh','03','两位 12 小时'],['$halfhour_cn','三','中文 12 小时'],
+  ['$ampm','pm','上午/下午'],['$ampm_cn','下午','中文上下午'],
+  ['$minute','13','分钟'],['$minute_cn','十三','中文分钟'],['$second','45','秒'],['$second_cn','四十五','中文秒']
+];
+
+let S = null, page = 'input';
+let draft = {custom:{phrase:'',code:'',weight:'100',edit:0,raw:''},
+             sogou:{code:'',order:'1',content:'',edit:0,raw:''}};
+let phraseMode = 'raw';
+let rawDraft = {custom:null, sogou:null};
+let _prevBusy = false;
+
+const $ = (s, r=document) => r.querySelector(s);
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const getPath = (o, p) => p.split('.').reduce((a,k)=>a==null?a:a[k], o);
+const icon = n => `<svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">${ICONS[n]||''}</svg>`;
+const fmtBytes = n => n>=1048576 ? (n/1048576).toFixed(1)+' MB' : n>=1024 ? (n/1024).toFixed(0)+' KB' : n+' B';
+const hasRawDirty = () => page==='phrase' && phraseMode==='raw' && !!S &&
+  ['custom','sogou'].some(k => rawDraft[k] !== null && rawDraft[k] !== S.phrases['raw_'+k]);
+
+async function api(path, body){
+  const r = await fetch(path, body===undefined ? {} : {method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify(body)});
+  let j;
+  try{ j = await r.json(); }catch(e){ throw new Error('服务返回异常（HTTP '+r.status+'）'); }
+  if(!r.ok || j.ok === false) throw new Error(j.error || ('HTTP '+r.status));
+  return j;
+}
+let toastTimer = null;
+function toast(msg, isErr){
+  const el = $('#toast');
+  el.textContent = msg;
+  el.className = 'show' + (isErr ? ' err' : '');
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(()=>{ el.className = ''; }, isErr ? 4200 : 2400);
+}
+
+/* ============================== 通用组件 ============================== */
+function rowToggle(title, desc, key, on){
+  return `<div class="row"><div class="rt"><div class="t">${title}</div><div class="d">${desc}</div></div>
+    <button class="sw ${on?'on':''}" data-toggle="${key}" title="${on?'点击关闭':'点击开启'}"></button></div>`;
+}
+function rowStepper(title, desc, key, val, min, max){
+  return `<div class="row"><div class="rt"><div class="t">${title}</div><div class="d">${desc}</div></div>
+    <div class="stepper"><button data-step="${key}" data-delta="-1" ${val<=min?'disabled':''}>−</button><span>${val}</span><button data-step="${key}" data-delta="1" ${val>=max?'disabled':''}>+</button></div></div>`;
+}
+const THEME_SWATCH = {
+  sogou_dark:['#202020','#dedede','#f07030'],
+  sogou_light:['#f7f7f7','#333333','#e05a00'],
+  sogou_night:['#1e2a3e','#d8e0ea','#f07030']
+};
+function themeCard(t, cur){
+  const c = THEME_SWATCH[t.id] || THEME_SWATCH.sogou_dark;
+  return `<div class="theme-card ${t.id===cur?'sel':''}" data-theme="${t.id}">
+    <div class="tick">✓</div>
+    <div class="sw-box" style="background:${c[0]};color:${c[1]};border:1px solid rgba(0,0,0,.06)">
+      <span style="color:${c[2]};font-weight:600">1</span><span>上</span><span style="opacity:.55">shang</span>
+    </div>
+    <div class="nm">${t.name}</div><div class="ds">${t.desc}</div>
+  </div>`;
+}
+function previewHTML(){
+  const st = S.settings;
+  const items = ['上','商','尚','伤','赏'];
+  return `<div class="pv ${st.horizontal?'hz':'vt'} th-${st.theme}" style="font-size:${st.font_point}px">
+      <div class="pv-pre">shang</div>
+      <div class="pv-items">${items.map((c,i)=>`<div class="pv-it ${i===0?'hl':''}"><span class="pv-n">${i+1}</span><span>${c}</span></div>`).join('')}</div>
+    </div>
+    <div class="pv-tip">示意：${st.horizontal?'横排':'竖排'} · 字号 ${st.font_point} · 配色 ${(S.themes.find(t=>t.id===st.theme)||{name:st.theme}).name} · 每页 ${st.page_size} 项</div>`;
+}
+function btnOpen(target, label){
+  return `<button class="btn" data-open="${target}">${label}</button>`;
+}
+
+/* ============================== 各页面 ============================== */
+function pageInput(){
+  const st = S.settings;
+  return `
+  <div class="preview">${previewHTML()}</div>
+  <div class="chips"><span class="chip on">简体</span><span class="chip on">中文</span><span class="chip">半角</span>
+    <span class="chip ghost">当前方案：简体拼音 luna_pinyin_simp</span></div>
+
+  <div class="sec-title">输入设置</div>
+  <div class="card">
+    ${rowStepper('每页候选数量','竖排候选窗里一页显示几个词，与搜狗习惯一致（默认 9）。','page_size',st.page_size,1,9)}
+    ${rowToggle('首字母简拼','打一个字母就能出高频词：<code>d</code> → 的/都/到，<code>mg</code> → 美国。关闭后单字母输入将没有候选。','abbrev',st.abbrev)}
+  </div>
+
+  <div class="sec-title">拼音纠错（对应搜狗“纠错设置”5 项）</div>
+  <div class="card">
+    ${rowToggle('gn → ng','手误把 n 打成 gn：<code>lign</code> → 林/另/令/领','typo.gn',st.typo.gn)}
+    ${rowToggle('mg → ng','手误把 ng 打成 mg：<code>homg</code> → 红/宏/洪/哄','typo.mg',st.typo.mg)}
+    ${rowToggle('iou → iu','手误把 iu 打成 iou：<code>qiou</code> → 球/求/秋/邱','typo.iou',st.typo.iou)}
+    ${rowToggle('uei → ui','手误把 ui 打成 uei：<code>tuei</code> → 退/推/腿/褪','typo.uei',st.typo.uei)}
+    ${rowToggle('uen → un','手误把 un 打成 uen：<code>kuen</code> → 困/坤/昆/捆','typo.uen',st.typo.uen)}
+  </div>
+
+  <div class="sec-title">模糊音（对应搜狗“模糊音设置”）</div>
+  <div class="card">
+    ${rowToggle('平翘舌 zh/ch/sh ↔ z/c/s','不分平翘舌：zh→z、ch→c、sh→s 双向互通。','fuzzy.zh',st.fuzzy.zh)}
+    ${rowToggle('前后鼻音 en/eng、in/ing','不分前后鼻音：en↔eng、in↔ing 双向互通。','fuzzy.en',st.fuzzy.en)}
+    ${rowToggle('an / ang（含 ian/iang、uan/uang）','前后鼻音 an↔ang 互通，三 ↔ 桑、山 ↔ 伤。','fuzzy.an',st.fuzzy.an)}
+  </div>`;
+}
+
+function pageLook(){
+  const st = S.settings;
+  return `
+  <div class="sec-title">候选窗预览（随下方设置实时变化）</div>
+  <div class="card"><div class="preview">${previewHTML()}</div></div>
+
+  <div class="sec-title">候选方向</div>
+  <div class="card">
+    <div class="row">
+      <div class="rt"><div class="t">排列方向</div><div class="d">竖排：候选词自上而下逐项排列，拼音显示在候选窗顶部；横排：单行横向展开。</div></div>
+      <div class="seg">
+        <button class="${!st.horizontal?'on':''}" data-seg="horizontal" data-val="0">竖排</button>
+        <button class="${st.horizontal?'on':''}" data-seg="horizontal" data-val="1">横排</button>
+      </div>
+    </div>
+  </div>
+
+  <div class="sec-title">配色主题</div>
+  <div class="card pad"><div class="theme-grid">${S.themes.map(t=>themeCard(t, st.theme)).join('')}</div></div>
+
+  <div class="sec-title">候选字号</div>
+  <div class="card">
+    <div class="row">
+      <div class="rt"><div class="t">字号（微软雅黑 UI）</div><div class="d">范围 12 ~ 22，当前 ${st.font_point}。拖动后松手自动保存生效。</div></div>
+      <div class="fontctl"><input type="range" id="fontRange" min="12" max="22" step="1" value="${st.font_point}"><span id="fontVal">${st.font_point}</span></div>
+    </div>
+  </div>`;
+}
+
+function pageKeys(){
+  const st = S.settings;
+  return `
+  <div class="sec-title">搜狗风格快捷键</div>
+  <div class="card">
+    ${rowToggle('Shift 切换中英文','单击 Shift 提交当前英文并切换中/英文；<code>Shift+字母</code> 打大写不受影响。','shift_toggle',st.shift_toggle)}
+    ${rowToggle('Shift + 空格 全角/半角','切换全角与半角标点、字母。','shift_space',st.shift_space)}
+    ${rowToggle('Ctrl + . 中文/英文标点','在中文标点（，。）与英文标点（,.）之间切换。','ctrl_period',st.ctrl_period)}
+  </div>
+
+  <div class="sec-title">固定按键（方案自带，只读）</div>
+  <div class="card">
+    <div class="row"><div class="rt"><div class="t">1 ~ 9 选词 · 空格 / 回车 上屏第 1 项</div><div class="d">与搜狗一致；每页候选数可在“输入”里改。</div></div></div>
+    <div class="row"><div class="rt"><div class="t">- = 或 PageUp / PageDown 翻页</div><div class="d">逗号句号也可在部分方案里翻页。</div></div></div>
+    <div class="row"><div class="rt"><div class="t">Esc 取消当前输入 · 退格 删一个字母</div><div class="d">取消后不留下未上屏内容。</div></div></div>
+    <div class="row"><div class="rt"><div class="t">Ctrl + &#96;（反引号）或 F4 呼出方案选单</div><div class="d">当前启用 6 个方案：简体拼音、明月拼音、地球拼音、注音、仓颉五代、笔画。</div></div></div>
+  </div>
+  <div class="formhint" style="padding:10px 4px">提示：系统里不要再用「小狼毫设置（WeaselDeployer 界面）」改选项，它保存时会重写配置文件、冲掉这里的设置；请统一在控制台里改。</div>`;
+}
+
+function funcDetails(){
+  return `<details>
+      <summary>函数速查表（写在 <b>=</b> 号后，以 <b>#</b> 开头表示动态）— 点开查看全部 <b>${FUNCS.length}</b> 个函数</summary>
+      <table class="fn-tbl"><thead><tr><th>函数</th><th>当前示例</th><th>含义</th></tr></thead><tbody>
+        ${FUNCS.map(f=>`<tr><td><code>${f[0]}</code></td><td>${f[1]}</td><td>${f[2]}</td></tr>`).join('')}
+      </tbody></table>
+      <div class="formhint">示例：<code>ss,1=#$year年$month月$day_dd日 $fullhour:$minute:$second</code> → 2026年12月25日 15:30:08；中文：<code>rqcn,1=#$year_cn年$month_cn月$day_cn日</code>。写错函数名会原样输出，可用来检查拼写。</div>
+    </details>`;
+}
+
+function rawEditor(kind, title, file, hint, rows){
+  const raw = rawDraft[kind] !== null ? rawDraft[kind] : S.phrases['raw_'+kind];
+  const items = S.phrases[kind];
+  const bad = S.phrases[kind+'_bad'];
+  const dirty = rawDraft[kind] !== null && rawDraft[kind] !== S.phrases['raw_'+kind];
+  return `
+  <div class="sec-title">${title} · ${file}</div>
+  <div class="card">
+    <div class="formhint" style="padding-top:14px;line-height:1.75">${hint}</div>
+    <textarea class="rawedit${dirty?' dirty':''}" id="raw_${kind}" data-raw="${kind}" spellcheck="false" style="min-height:${rows}px" placeholder="在这里直接编辑或粘贴内容…">${esc(raw)}</textarea>
+    <div class="editor-bar">
+      <button class="btn primary" data-save-raw="${kind}">保存并立即生效</button>
+      <button class="btn" data-reset-raw="${kind}">还原为已保存内容</button>
+      <span class="status">已生效：<b>${items.length}</b> 条有效${bad.length?`，<span style="color:#c8452c">${bad.length} 行格式未识别（第 ${bad.slice(0,6).map(b=>b.line).join('、')} 行）</span>`:''}　<span id="dirty_${kind}" style="color:#c25400;${dirty?'':'display:none'}">● 有未保存修改，点“保存并立即生效”或右上角“立即生效”</span></span>
+    </div>
+  </div>`;
+}
+
+function pagePhrase(){
+  const d = draft.custom, g = draft.sogou;
+  const custom = S.phrases.custom, sogou = S.phrases.sogou;
+  const badC = S.phrases.custom_bad, badS = S.phrases.sogou_bad;
+  const bar = `
+  <div class="mode-bar">
+    <div><div class="mt"><b>两种自定义短语</b>：固定短语 <code>custom_phrase.txt</code> 与搜狗函数短语 <code>sogou_phrase.txt</code></div>
+      <div class="md">直接改下面的原文（或切到“表格编辑”逐条改），然后点“保存并立即生效”；也可以改完直接点右上角“立即生效”——会自动保存原文并重新部署、重启输入法服务。</div></div>
+    <div class="seg">
+      <button class="${phraseMode==='raw'?'on':''}" data-phrase-mode="raw">原文编辑</button>
+      <button class="${phraseMode==='table'?'on':''}" data-phrase-mode="table">表格编辑</button>
+    </div>
+  </div>`;
+  if(phraseMode === 'raw'){
+    return bar
+      + rawEditor('custom', '固定短语', 'custom_phrase.txt',
+          '每行一条：<code>短语</code> → <b>Tab</b> → <code>编码</code> → <b>Tab</b> → <code>权重</code>。例如短语「张三」、编码 <code>zs</code>、权重 <code>1000</code>（三列之间必须是 Tab，不能是空格或逗号）；编码只用小写字母；权重越大越靠前；行首 <code>#</code> 为注释，空行忽略。', 180)
+      + rawEditor('sogou', '搜狗函数短语', 'sogou_phrase.txt',
+          '每行一条：<code>编码,排序=内容</code>，例如 <code>ss,1=#$year年$month月$day_dd日</code>。排序越小越靠前；内容以 <code>#</code> 开头才会解析 <code>$year</code> 等时间函数，否则按固定文字输出；行首 <code>;</code> 或 <code>#</code> 为注释。已占用编码：<code>ss</code>、<code>zdydy</code>、<code>rq</code>/<code>jintian</code>、<code>sj</code>、<code>xq</code>。', 210)
+      + `<div class="sec-title">函数速查表</div><div class="card">${funcDetails()}</div>`;
+  }
+  return bar + `
+  <div class="sec-title">固定短语 · custom_phrase.txt</div>
+  <div class="card">
+    <div class="formhint" style="padding-top:14px">每行一条「短语 / 编码 / 权重」。编码只用小写字母；权重越大越靠前（100 起步，要绝对第一写 1000）。编码与普通拼音重名时会排到第 2 位起。</div>
+    ${custom.length ? `<table class="tbl"><thead><tr><th>短语</th><th>编码</th><th>权重</th><th style="text-align:right">操作</th></tr></thead><tbody>
+      ${custom.map(p=>`<tr><td>${esc(p.phrase)}</td><td><span class="code">${esc(p.code)}</span></td><td>${p.weight}</td>
+        <td class="ops"><button class="btn small" data-edit-custom="${p.line}">编辑</button><button class="btn small danger" data-del-custom="${p.line}">删除</button></td></tr>`).join('')}
+      </tbody></table>` : `<div class="empty">还没有固定短语，可在下方添加，例如：短语「张三」 编码 zs 权重 1000。</div>`}
+    ${badC.length ? `<div class="formhint" style="color:#c8452c">有 ${badC.length} 行格式无法识别（第 ${badC.map(b=>b.line).join('、')} 行），请用“原文编辑”查看。</div>` : ''}
+    <div class="formline">
+      <input class="flex" id="cPhrase" placeholder="短语内容，如 张三" value="${esc(d.phrase)}">
+      <input class="short" id="cCode" placeholder="编码，如 zs" value="${esc(d.code)}">
+      <input class="tiny" id="cWeight" placeholder="权重" value="${esc(d.weight)}">
+      <button class="btn primary" id="btnCustom">${d.edit?'保存修改':'添加短语'}</button>
+      ${d.edit?`<button class="btn" id="btnCancelCustom">取消编辑</button>`:''}
+    </div>
+  </div>
+
+  <div class="sec-title">搜狗函数短语 · sogou_phrase.txt（支持 $year 等时间函数）</div>
+  <div class="card">
+    <div class="formhint" style="padding-top:14px">格式：<b>编码,排序=内容</b>。排序越小越靠前；内容以 <code>#</code> 开头表示动态表达式（会按当前时间输出），否则是固定文字。编码请避开已占用：<span class="code">ss</span>、<span class="code">zdydy</span>（固定短语）、<span class="code">rq</span>/<span class="code">jintian</span>/<span class="code">sj</span>/<span class="code">xq</span>（内置动态）。</div>
+    ${sogou.length ? `<table class="tbl"><thead><tr><th>编码</th><th>排序</th><th>内容</th><th style="text-align:right">操作</th></tr></thead><tbody>
+      ${sogou.map(p=>`<tr><td><span class="code">${esc(p.code)}</span></td><td>${p.order}</td>
+        <td class="raw">${p.dynamic?'<span class="tag">动态</span>':''}${esc(p.content)}</td>
+        <td class="ops"><button class="btn small" data-edit-sogou="${p.line}">编辑</button><button class="btn small danger" data-del-sogou="${p.line}">删除</button></td></tr>`).join('')}
+      </tbody></table>` : `<div class="empty">暂无搜狗函数短语。</div>`}
+    ${badS.length ? `<div class="formhint" style="color:#c8452c">有 ${badS.length} 行格式无法识别（第 ${badS.map(b=>b.line).join('、')} 行），请用“原文编辑”查看。</div>` : ''}
+    <div class="formline">
+      <input class="short" id="sCode" placeholder="编码" value="${esc(g.code)}">
+      <input class="tiny" id="sOrder" placeholder="排序" value="${esc(g.order)}">
+      <input class="flex" id="sContent" placeholder="固定文字，或 #$year年$month月$day_dd日 $fullhour:$minute" value="${esc(g.content)}">
+      <button class="btn primary" id="btnSogou">${g.edit?'保存修改':'添加短语'}</button>
+      ${g.edit?`<button class="btn" id="btnCancelSogou">取消编辑</button>`:''}
+    </div>
+    ${funcDetails()}
+  </div>`;
+}
+
+function symRows(q){
+  q = (q||'').trim().toLowerCase();
+  const list = q ? S.symbols.filter(x => x.sym.toLowerCase().includes(q) || x.code.toLowerCase().includes(q)) : S.symbols;
+  if(!list.length) return `<tr><td colspan="3" class="empty">没有匹配的符号</td></tr>`;
+  return list.map(x=>`<tr><td style="font-size:17px">${esc(x.sym)}</td><td><span class="code">${esc(x.code)}</span></td><td>${x.weight}</td></tr>`).join('');
+}
+
+function pageDict(){
+  const st = S.stats;
+  return `
+  <div class="stat-grid">
+    <div class="stat"><b>${(st.user_dict_rows/10000).toFixed(1)} 万</b><span>搜狗迁移词条（带词频）</span></div>
+    <div class="stat"><b>${st.symbols}</b><span>符号候选</span></div>
+    <div class="stat"><b>${fmtBytes(st.userdb_bytes)}</b><span>个人学习记录 userdb</span></div>
+    <div class="stat"><b>${st.custom_phrases + st.sogou_phrases}</b><span>已启用自定义/函数短语</span></div>
+  </div>
+
+  <div class="sec-title">符号词典 · sogou_symbols.dict.yaml</div>
+  <div class="card">
+    <div class="row">
+      <div class="rt"><div class="t">符号候选（输入拼音时出现）</div><div class="d">例如 <code>shang</code> → ↑、<code>jia</code> → +、<code>pai</code> → π、<code>sheshidu</code> → ℃。要新增符号请直接编辑词典文件（格式：符号 / 拼音 / 权重）。</div></div>
+      <input id="symSearch" class="search" placeholder="搜索符号或拼音：↑ / zuo / 箭头">
+    </div>
+    <div style="max-height:430px;overflow-y:auto"><table class="tbl"><thead><tr><th style="width:70px">符号</th><th>拼音</th><th style="width:80px">权重</th></tr></thead>
+      <tbody id="symBody">${symRows('')}</tbody></table></div>
+  </div>
+  <div class="formhint" style="padding:8px 4px">词库文件：<span class="pathline">${esc(S.meta.user_dir)}\\sogou_user.dict.yaml（9.6 万条，来自你的搜狗用户词库）</span></div>`;
+}
+
+function pageMemory(){
+  const lp = S.last_pick;
+  return `
+  <div class="card pad" style="margin-bottom:4px">
+    <div class="rt"><div class="t">选过就第一</div><div class="d">任何输入串只要选过一次，下次再打同一串，第 1 候选就是你上次选中的词——优先级高于自定义短语、日期时间短语和词频权重。记录保存在 <code>last_pick.txt</code>；删除某一行即重置该输入。</div></div>
+  </div>
+  <div class="sec-title">已记住的输入（${lp.length} 条）</div>
+  <div class="card">
+    ${lp.length ? `<table class="tbl"><thead><tr><th>输入串</th><th>上次选中的候选</th><th style="text-align:right">操作</th></tr></thead><tbody>
+      ${lp.map(p=>`<tr><td><span class="code">${esc(p.text)}</span></td><td>${esc(p.pick)}</td>
+        <td class="ops"><button class="btn small danger" data-del-pick="${p.line}">删除</button></td></tr>`).join('')}
+      </tbody></table>` : `<div class="empty">还没有记录。去打几个字并选词，这里就会出现。</div>`}
+  </div>
+  <div style="display:flex;justify-content:flex-end;margin-top:10px">
+    <button class="btn danger" id="btnClearPick" ${lp.length?'':'disabled'}>清空全部记忆</button>
+  </div>`;
+}
+
+function deployDesc(d){
+  if(!d) return '还没有通过控制台部署过。';
+  return `${d.ok?'✓ 成功':'✗ 失败'} · ${d.time} · 用时 ${d.elapsed} 秒${d.msg?' · '+esc(d.msg):''}`;
+}
+
+function pageMaint(){
+  const m = S.meta, bk = m.backup, d = S.deploy.last;
+  return `
+  <div class="sec-title">重新部署</div>
+  <div class="card">
+    <div class="row">
+      <div class="rt"><div class="t">让配置生效</div><div class="d">控制台里每次修改都会自动重新部署并重启服务（约几秒）。也可以点这里手动再来一次。<br>上次结果：${deployDesc(d)}</div></div>
+      <div style="display:flex;flex-direction:column;align-items:flex-end;gap:8px">
+        <button class="btn primary" data-deploy>立即重新部署并重启服务</button>
+      </div>
+    </div>
+    <div class="row">
+      <div class="rt"><div class="t">服务状态</div><div class="d">输入法后台 <b>WeaselServer.exe</b>：${m.server_running?'运行中':'未运行'}（正常打字不需要打开任何窗口）<br>设置窗口 <b>WeaselDeployer.exe</b>：${m.deployer_running?'正在运行（可关掉，不影响打字）':'未运行'}</div></div>
+      <span class="dot ${m.server_running?'on':'off'}"></span>
+    </div>
+  </div>
+
+  <div class="sec-title">换机备份与 OneDrive 同步</div>
+  <div class="card">
+    <div class="row">
+      <div class="rt grow"><div class="t">备份包</div>
+        <div class="d">包内含：全部配置、搜狗词库、符号词典、短语、选词记忆、学习记录、控制台本身、小狼毫安装器、RESTORE.bat。<br>
+        本机：<span class="pathline">${esc(bk.path)}</span><br>
+        OneDrive：<span class="pathline">${esc(bk.onedrive)}</span> ${bk.onedrive_exists?'':'<span style="color:#c8452c">（目录未找到）</span>'}</div></div>
+      <div style="text-align:right">
+        <div class="bk-size">${bk.exists?fmtBytes(bk.size):'—'}<br><small>${esc(bk.mtime)}</small></div>
+        <button class="btn primary" id="btnBackup">立即备份并同步</button>
+      </div>
+    </div>
+  </div>
+
+  <div class="sec-title">快捷打开</div>
+  <div class="card"><div class="open-grid">
+    ${btnOpen('user_dir','用户目录（词库）')}
+    ${btnOpen('install_dir','小狼毫安装目录')}
+    ${btnOpen('console_dir','控制台程序目录')}
+    ${btnOpen('backup_dir','备份包目录')}
+    ${btnOpen('custom_phrase','固定短语文件')}
+    ${btnOpen('sogou_phrase','搜狗函数短语文件')}
+    ${btnOpen('last_pick','选词记忆文件')}
+    ${btnOpen('symbols','符号词典')}
+    ${btnOpen('deploy_log_dir','部署日志目录')}
+  </div></div>`;
+}
+
+function toolRow(title, desc, btn){
+  return `<div class="row"><div class="rt"><div class="t">${title}</div><div class="d">${desc}</div></div><div style="flex:0 0 auto">${btn}</div></div>`;
+}
+
+function pageTools(){
+  const m = S.meta, d = S.deploy.last;
+  const running = m.server_running;
+  return `
+  <div class="sec-title">算法服务（后台核心）</div>
+  <div class="card">
+    <div class="row">
+      <div class="rt"><div class="t">小狼毫算法服务（WeaselServer.exe） <span class="dot ${running?'on':'off'}" style="vertical-align:0"></span> ${running?'运行中':'未运行'}</div>
+        <div class="d">输入法后台核心，负责把按键变成候选词；正常打字时由系统自动调用。这里可以手动启动、重启或停止（停止后暂时打不了字，重新启动即恢复）。</div></div>
+      <div style="display:flex;gap:8px;flex:0 0 auto">
+        ${running
+          ? `<button class="btn" data-tool="server_restart">重启服务</button>
+             <button class="btn danger" data-tool="server_stop" data-confirm="停止小狼毫算法服务后，输入法将暂时无法打字（重新启动即可恢复）。确定停止？">停止服务</button>`
+          : `<button class="btn primary" data-tool="server_start">启动服务</button>`}
+      </div>
+    </div>
+  </div>
+
+  <div class="sec-title">开始菜单【小狼毫】文件夹里的全部功能（与系统开始菜单等效）</div>
+  <div class="card">
+    ${toolRow('【小狼毫】重新部署','相当于开始菜单的“重新部署”：重新生成配置并重启服务，一般几秒完成。' + (d ? `上次：${d.ok?'✓ 成功':'✗ 失败'} ${esc(d.time)}（${esc(d.elapsed)} 秒）` : ''), '<button class="btn primary" data-deploy>立即重新部署</button>')}
+    ${toolRow('【小狼毫】输入法设定','打开 WeaselDeployer 图形设置窗口（选方案、改外观等）。<b style="color:#c8452c">注意：在该窗口点确定会重写 default.custom.yaml / weasel.custom.yaml，可能冲掉控制台里的设置</b>；建议只用来查看，能在这里改的都别在那边改。','<button class="btn" data-tool="settings" data-confirm="“输入法设定”界面保存时会重写配置文件，可能冲掉控制台里的每页候选数、外观、快捷键等设置。确定仍要打开？">打开输入法设定</button>')}
+    ${toolRow('【小狼毫】用户词典管理','打开用户词典管理工具（WeaselDeployer /dict），用于查看/导入导出用户词条、重建词库。','<button class="btn" data-tool="dict">打开词典管理</button>')}
+    ${toolRow('【小狼毫】用户资料同步','按 installation.yaml 的设置执行 Rime 用户资料同步（/sync），把用户词库与配置同步到同步目录。','<button class="btn" data-tool="sync">打开资料同步</button>')}
+    ${toolRow('【小狼毫】检查新版本','让 WeaselServer 检查是否有新的小狼毫版本（/update，需要联网）。','<button class="btn" data-tool="check_update">检查更新</button>')}
+    ${toolRow('【小狼毫】安装选项','打开安装选项窗口（WeaselSetup.exe），可改界面语言、注册输入法等；可能需要管理员确认（UAC）。','<button class="btn" data-tool="setup">打开安装选项</button>')}
+    ${toolRow('【小狼毫】用户文件夹','打开用户目录（词库目录）：配置、词典、短语、选词记忆都在这里。','<button class="btn" data-tool="user_dir">打开用户文件夹</button>')}
+    ${toolRow('【小狼毫】程序文件夹','打开小狼毫安装目录，可看到 WeaselServer.exe、WeaselDeployer.exe 等程序。','<button class="btn" data-tool="install_dir">打开程序文件夹</button>')}
+  </div>
+
+  <div class="sec-title">其他</div>
+  <div class="card">
+    ${toolRow('【小狼毫】说明书','打开安装目录里的 README.txt（官方使用说明）。','<button class="btn" data-tool="readme">查看说明书</button>')}
+    ${toolRow('OneDrive 备份目录','打开 OneDrive 里存放小狼毫备份包的文件夹（与“维护与备份”里的同步位置相同）。','<button class="btn" data-tool="onedrive_dir">打开 OneDrive 目录</button>')}
+  </div>
+  <div class="tool-note">说明：以上按钮都只在本机操作，不会上传任何内容（“检查新版本”除外，由小狼毫自行联网检查）。打开“输入法设定 / 词典管理 / 安装选项”等独立窗口后，关闭它们不影响输入法后台服务。</div>`;
+}
+
+function pageAbout(){
+  const m = S.meta;
+  return `
+  <div class="sec-title">关于小狼毫控制台</div>
+  <div class="card pad about">
+    <p><b>小狼毫控制台</b> 是把 Rime 小狼毫的日常设置集中到一个窗口里的本地工具，界面按你熟悉的搜狗输入法设置习惯组织。</p>
+    <p>版本：${esc(m.version)}　·　控制台端口：${m.port}（仅本机 127.0.0.1）</p>
+    <p>用户目录：<span class="pathline">${esc(m.user_dir)}</span><br>
+       安装目录：<span class="pathline">${esc(m.install_dir)}</span></p>
+    <p>功能一览：每页候选数 · 首字母简拼 · 拼音纠错 5 项 · 模糊音 3 组 · 竖排/横排 · 3 套配色 · 字号 · Shift 切换/全半角/中英标点 ·
+       固定短语增删改 · 搜狗函数短语（$year 等 25 个函数） · 符号词典浏览 · 选词记忆管理 · 一键重新部署 · 一键备份与 OneDrive 同步。</p>
+    <p style="color:#8b9099;font-size:12.5px">本工具只读写本机 D 盘小狼毫用户目录里的文本配置，不联网、不上传任何内容；修改记录前会自动做 .tmp 原子写入。</p>
+  </div>`;
+}
+
+function pageHTML(){
+  return ({input:pageInput, look:pageLook, keys:pageKeys, phrase:pagePhrase, dict:pageDict,
+           memory:pageMemory, maint:pageMaint, tools:pageTools, about:pageAbout})[page]();
+}
+
+/* ============================== 渲染 ============================== */
+const view = $('#view');
+function render(keepScroll){
+  $('#pageTitle').textContent = TITLES[page];
+  $('#nav').innerHTML = NAV.map(([k,t])=>`<button class="${k===page?'on':''}" data-page="${k}">${icon(k)}${t}</button>`).join('');
+  const top = keepScroll ? view.scrollTop : 0;
+  view.innerHTML = pageHTML();
+  view.scrollTop = top;
+  updateDeployUI(S.deploy, S.meta && S.meta.server_running);
+}
+
+function updateDeployUI(d, srvRunning){
+  if(!d) return;
+  const pill = $('#deployPill');
+  if(d.running || d.pending){
+    pill.className = 'side-foot busy';
+    pill.innerHTML = '<span class="spin"></span>正在部署并重启服务…';
+  }else if(d.last){
+    pill.className = 'side-foot ' + (d.last.ok ? 'ok' : 'bad');
+    pill.innerHTML = (d.last.ok ? '✓ ' : '✗ ') + '上次生效 ' + esc(d.last.time) + '（' + esc(d.last.elapsed) + 's）';
+    pill.title = d.last.msg || '';
+  }else{
+    pill.className = 'side-foot';
+    pill.textContent = '';
+  }
+  const dot = $('#srvDot');
+  if(dot && srvRunning !== undefined) dot.className = 'dot ' + (srvRunning ? 'on' : 'off');
+}
+
+async function loadState(){
+  const r = await fetch('/api/state');
+  S = await r.json();
+}
+async function refresh(keepScroll=true){
+  try{ await loadState(); render(keepScroll); }catch(e){ toast('读取状态失败：'+e.message, true); }
+}
+
+async function setSetting(key, value){
+  try{
+    const j = await api('/api/settings', {key, value});
+    S = j.state;
+    render(true);
+    toast(j.message);
+  }catch(e){
+    toast('修改失败：' + e.message, true);
+    refresh();
+  }
+}
+
+/* 顶部与底部统一委托 */
+document.addEventListener('click', async (e)=>{
+  const navBtn = e.target.closest('[data-page]');
+  if(navBtn){
+    const target = navBtn.dataset.page;
+    if(target === 'phrase' && page === 'phrase') return;
+    if(page === 'phrase' && target !== 'phrase' && hasRawDirty()
+       && !confirm('短语原文还有未保存的修改，离开后会丢失。确定离开？')) return;
+    page = target;
+    if(page === 'phrase'){ draft.custom = {phrase:'',code:'',weight:'100',edit:0,raw:''}; draft.sogou = {code:'',order:'1',content:'',edit:0,raw:''}; rawDraft = {custom:null, sogou:null}; }
+    try{ history.replaceState(null, '', '#' + page); }catch(err){}
+    render(false);
+    return;
+  }
+  const pm = e.target.closest('[data-phrase-mode]');
+  if(pm){ const m = pm.dataset.phraseMode; if(m !== phraseMode){ phraseMode = m; render(true); } return; }
+  const sr = e.target.closest('[data-save-raw]');
+  if(sr){
+    const k = sr.dataset.saveRaw;
+    const el = $('#raw_' + k);
+    const text = el ? el.value : (rawDraft[k] !== null ? rawDraft[k] : '');
+    sr.disabled = true;
+    try{ const j = await api('/api/phrase_raw', {kind:k, text}); S = j.state; rawDraft[k] = null; render(true); toast(j.message); }
+    catch(err){ sr.disabled = false; toast('保存失败：'+err.message, true); }
+    return;
+  }
+  const rr = e.target.closest('[data-reset-raw]');
+  if(rr){ rawDraft[rr.dataset.resetRaw] = null; render(true); toast('已还原为当前已保存的内容'); return; }
+  const tl = e.target.closest('[data-tool]');
+  if(tl){
+    if(tl.dataset.confirm && !confirm(tl.dataset.confirm)) return;
+    tl.disabled = true;
+    try{ const j = await api('/api/tool', {name: tl.dataset.tool}); if(j.state) S = j.state; render(true); toast(j.message); }
+    catch(err){ toast('操作失败：'+err.message, true); render(true); }
+    return;
+  }
+  const tgl = e.target.closest('[data-toggle]');
+  if(tgl){ const k = tgl.dataset.toggle; setSetting(k, !getPath(S.settings, k)); return; }
+  const seg = e.target.closest('[data-seg]');
+  if(seg){ setSetting(seg.dataset.seg, seg.dataset.val === '1'); return; }
+  const stp = e.target.closest('[data-step]');
+  if(stp){
+    const k = stp.dataset.step, delta = parseInt(stp.dataset.delta, 10);
+    let v = getPath(S.settings, k) + delta;
+    v = Math.max(k === 'page_size' ? 1 : 12, Math.min(k === 'page_size' ? 9 : 22, v));
+    if(v !== getPath(S.settings, k)) setSetting(k, v);
+    return;
+  }
+  const th = e.target.closest('[data-theme]');
+  if(th){ if(th.dataset.theme !== S.settings.theme) setSetting('theme', th.dataset.theme); return; }
+
+  if(e.target.closest('[data-deploy]')){
+    try{
+      let saved = 0;
+      if(page === 'phrase' && phraseMode === 'raw'){
+        for(const k of ['custom','sogou']){
+          if(rawDraft[k] !== null && rawDraft[k] !== S.phrases['raw_'+k]){
+            const sj = await api('/api/phrase_raw', {kind:k, text:rawDraft[k]});
+            S = sj.state; rawDraft[k] = null; saved++;
+          }
+        }
+      }
+      const j = await api('/api/deploy', {});
+      if(saved) render(true);
+      toast(saved ? '已保存短语原文，' + j.message : j.message);
+    }catch(err){ toast('触发失败：'+err.message, true); }
+    return;
+  }
+  const op = e.target.closest('[data-open]');
+  if(op){
+    try{ const j = await api('/api/open', {target: op.dataset.open}); toast(j.message); }catch(err){ toast(err.message, true); }
+    return;
+  }
+
+  /* 短语 */
+  const ec = e.target.closest('[data-edit-custom]');
+  if(ec){
+    const it = S.phrases.custom.find(x => x.line === parseInt(ec.dataset.editCustom, 10));
+    if(it){ draft.custom = {phrase: it.phrase, code: it.code, weight: String(it.weight), edit: it.line, raw: it.raw}; render(true); $('#cPhrase') && $('#cPhrase').focus(); }
+    return;
+  }
+  const dc = e.target.closest('[data-del-custom]');
+  if(dc){
+    const it = S.phrases.custom.find(x => x.line === parseInt(dc.dataset.delCustom, 10));
+    if(it && confirm(`删除固定短语「${it.phrase}」（编码 ${it.code}）？`)){
+      try{ const j = await api('/api/phrase', {kind:'custom', action:'delete', line: it.line, raw: it.raw}); S = j.state; rawDraft.custom = null; render(true); toast(j.message); }
+      catch(err){ toast('删除失败：'+err.message, true); refresh(); }
+    }
+    return;
+  }
+  const es = e.target.closest('[data-edit-sogou]');
+  if(es){
+    const it = S.phrases.sogou.find(x => x.line === parseInt(es.dataset.editSogou, 10));
+    if(it){ draft.sogou = {code: it.code, order: String(it.order), content: it.content, edit: it.line, raw: it.raw}; render(true); }
+    return;
+  }
+  const ds = e.target.closest('[data-del-sogou]');
+  if(ds){
+    const it = S.phrases.sogou.find(x => x.line === parseInt(ds.dataset.delSogou, 10));
+    if(it && confirm(`删除搜狗短语「${it.code},${it.order}=${it.content}」？`)){
+      try{ const j = await api('/api/phrase', {kind:'sogou', action:'delete', line: it.line, raw: it.raw}); S = j.state; rawDraft.sogou = null; render(true); toast(j.message); }
+      catch(err){ toast('删除失败：'+err.message, true); refresh(); }
+    }
+    return;
+  }
+  if(e.target.closest('#btnCustom')){
+    const d = draft.custom;
+    const body = d.edit
+      ? {kind:'custom', action:'update', line:d.edit, raw:d.raw, phrase:d.phrase, code:d.code, weight:d.weight}
+      : {kind:'custom', action:'add', phrase:d.phrase, code:d.code, weight:d.weight};
+    try{ const j = await api('/api/phrase', body); S = j.state; rawDraft.custom = null; draft.custom = {phrase:'',code:'',weight:'100',edit:0,raw:''}; render(true); toast(j.message); }
+    catch(err){ toast('保存失败：'+err.message, true); }
+    return;
+  }
+  if(e.target.closest('#btnCancelCustom')){ draft.custom = {phrase:'',code:'',weight:'100',edit:0,raw:''}; render(true); return; }
+  if(e.target.closest('#btnSogou')){
+    const g = draft.sogou;
+    const body = g.edit
+      ? {kind:'sogou', action:'update', line:g.edit, raw:g.raw, code:g.code, order:g.order, content:g.content}
+      : {kind:'sogou', action:'add', code:g.code, order:g.order, content:g.content};
+    try{ const j = await api('/api/phrase', body); S = j.state; rawDraft.sogou = null; draft.sogou = {code:'',order:'1',content:'',edit:0,raw:''}; render(true); toast(j.message); }
+    catch(err){ toast('保存失败：'+err.message, true); }
+    return;
+  }
+  if(e.target.closest('#btnCancelSogou')){ draft.sogou = {code:'',order:'1',content:'',edit:0,raw:''}; render(true); return; }
+
+  /* 选词记忆 */
+  const dp = e.target.closest('[data-del-pick]');
+  if(dp){
+    const it = S.last_pick.find(x => x.line === parseInt(dp.dataset.delPick, 10));
+    if(it && confirm(`删除记忆「${it.text} → ${it.pick}」？（下次这个输入会恢复默认排序）`)){
+      try{ const j = await api('/api/lastpick', {action:'delete', line: it.line}); S = j.state; render(true); toast(j.message); }
+      catch(err){ toast('删除失败：'+err.message, true); refresh(); }
+    }
+    return;
+  }
+  if(e.target.closest('#btnClearPick')){
+    if(confirm('清空全部选词记忆？之后所有输入的候选都恢复默认排序。')){
+      try{ const j = await api('/api/lastpick', {action:'clear'}); S = j.state; render(true); toast(j.message); }
+      catch(err){ toast('清空失败：'+err.message, true); }
+    }
+    return;
+  }
+
+  /* 备份 */
+  const bk = e.target.closest('#btnBackup');
+  if(bk){
+    bk.disabled = true; bk.textContent = '备份中…';
+    try{
+      const j = await api('/api/backup', {});
+      if(j.state) S = j.state;
+      render(true);
+      toast('✓ ' + (j.msg || j.message || '备份完成'));
+    }catch(err){ toast('备份失败：'+err.message, true); render(true); }
+    return;
+  }
+});
+
+view.addEventListener('input', (e)=>{
+  const t = e.target;
+  if(t.dataset && t.dataset.raw){
+    rawDraft[t.dataset.raw] = t.value;
+    t.classList.add('dirty');
+    const b = $('#dirty_' + t.dataset.raw); if(b) b.style.display = '';
+    return;
+  }
+  if(t.id === 'fontRange'){
+    $('#fontVal').textContent = t.value;
+    document.querySelectorAll('.pv').forEach(el => el.style.fontSize = t.value + 'px');
+  }else if(t.id === 'cPhrase'){ draft.custom.phrase = t.value; }
+  else if(t.id === 'cCode'){ draft.custom.code = t.value; }
+  else if(t.id === 'cWeight'){ draft.custom.weight = t.value; }
+  else if(t.id === 'sCode'){ draft.sogou.code = t.value; }
+  else if(t.id === 'sOrder'){ draft.sogou.order = t.value; }
+  else if(t.id === 'sContent'){ draft.sogou.content = t.value; }
+  else if(t.id === 'symSearch'){ $('#symBody').innerHTML = symRows(t.value); }
+});
+view.addEventListener('change', (e)=>{
+  if(e.target.id === 'fontRange') setSetting('font_point', parseInt(e.target.value, 10));
+});
+
+/* 轮询部署状态 */
+setInterval(async ()=>{
+  try{
+    const j = await (await fetch('/api/status')).json();
+    updateDeployUI(j.deploy, j.server_running);
+    const busy = j.deploy.running || j.deploy.pending;
+    if(_prevBusy && !busy){
+      try{ await loadState(); if(page === 'maint' || page === 'about') render(true); else updateDeployUI(S.deploy, S.meta.server_running); }catch(e){}
+    }
+    _prevBusy = busy;
+  }catch(e){ /* 服务重启瞬间连不上，忽略 */ }
+}, 1200);
+
+/* 启动 */
+(async ()=>{
+  const h = (location.hash || '').replace('#', '');
+  if(h && TITLES[h]) page = h;
+  try{ await loadState(); render(false); }
+  catch(e){ view.innerHTML = '<div class="card pad">无法读取状态：' + esc(e.message) + '</div>'; }
+})();
+</script>
+</body>
+</html>

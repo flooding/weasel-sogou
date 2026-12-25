@@ -1,0 +1,25 @@
+patch:
+  "menu/page_size": 9                # 竖排每页候选数量（与搜狗设置一致）
+  schema_list:                       # 排除安装包缺失的 quick5，避免部署报错
+    - schema: luna_pinyin_simp       # 简体拼音（默认）
+    - schema: luna_pinyin
+    - schema: terra_pinyin
+    - schema: bopomofo
+    - schema: cangjie5
+    - schema: stroke
+
+  # ---- 搜狗风格按键 ----
+  # 单击 Shift 切换中/英文；Shift+字母 打大写不受影响
+  ascii_composer:
+    good_old_caps_lock: true
+    switch_key:
+      Caps_Lock: clear
+      Shift_L: commit_code
+      Shift_R: commit_code
+      Control_L: noop
+      Control_R: noop
+      Eisu_toggle: clear
+  # 搜狗快捷键：Shift+空格 全/半角；Ctrl+. 中文/英文标点
+  "key_binder/bindings/+":
+    - { when: always, accept: Shift+space, toggle: full_shape }
+    - { when: always, accept: Control+period, toggle: ascii_punct }

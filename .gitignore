@@ -1,0 +1,11 @@
+# 编译产物与运行时缓存（恢复后由小狼毫/控制台自动重建）
+rime_user/build/
+rime_user/build_old_*/
+rime_user/控制台/.edge-profile/
+rime_user/控制台/__pycache__/
+rime_user/控制台/server_error.log
+rime_user/*.bak-*
+rime_user/user.yaml
+rime_user/installation.yaml
+rime_user/luna_pinyin.userdb/LOCK
+rime_user/luna_pinyin.userdb/*.log

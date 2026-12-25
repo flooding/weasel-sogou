@@ -1,0 +1,149 @@
+; ============================================================
+; 小狼毫 搜狗风格自定义短语 + 函数表（由 词库\rime.lua 读取）
+; 文件位置：D:\Program Files\Rime\weasel-0.18.0\词库\sogou_phrase.txt
+; 适用：固定短语，以及带 $函数 会随日期/时间/星期变化的动态短语
+; ============================================================
+;
+; 一、格式（与搜狗 PhraseEdit.txt 一致，一行一条）
+;   固定短语：编码,排序=短语
+;   动态短语：编码,排序=#表达式
+;   说明：
+;     1. 编码与排序之间是英文逗号 , ，排序与内容之间是英文等号 = ，都别用中文标点
+;     2. 编码建议只用小写英文字母 a~z；不要含逗号、等号、空格
+;     3. 排序：正整数，越小越靠前；同一编码可以写多条，按排序数字依次列出
+;     4. 只有“等号后面第一个字符是 #”才表示动态表达式；普通短语不要以 # 开头
+;     5. 空格、中文标点、符号、表情都可以直接写在 = 后面，整行会原样输出
+;     6. 一行只写一条，开头和结尾不要留多余空格
+;
+; 二、注释规则
+;   1. 行首（第一列）是 ; 或 # 的整行都是注释，不参与解析
+;   2. 空行自动忽略
+;   3. 不支持行尾注释：表达式或短语写完后不要再跟说明，说明另起一行用 ; 开头
+;   4. 不支持 /* */ 块注释
+;   5. 要临时停用某条短语：在那一行最前面加 ; 即可；要删除就删整行
+;   6. 注意区分：行首 # 是注释；“=”后面的 # 是动态表达式标记，两者含义不同
+;
+; 三、当前已用编码（本文件）
+;   ss       → #$year年$month月$day_dd日 $fullhour:$minute:$second   （已启用，输出当前日期时间）
+;   rqcn、sjcn、sswb、slbgs 目前是注释示例，尚未启用
+;
+; 四、编码占用备忘（避免重复；重复不报错，但候选栏会同时出现两条）
+;   ┌ 本文件 sogou_phrase.txt：ss
+;   ├ custom_phrase.txt（固定短语库）：zdydy
+;   │   rime.lua 内置动态编码（不需要写文件，已自动生效）：
+;   │     rq / jintian   今天日期（2026-12-25、2026年12月25日）
+;   │     mingtian       明天日期
+;   │     zuotian        昨天日期
+;   │     sj / xianzai   当前时间（14:29、14:29:30）
+;   │     xq / xingqi    星期（星期五、周五）
+;   └ 以上编码请不要在本文件里重复定义
+;
+; 五、和 custom_phrase.txt 的关系（会不会冲突？）
+;   1. 两个文件由不同引擎分别读取，互不覆盖，可以同时使用
+;   2. 同一个编码两边都写了：不报错，候选栏两条都会出现，本文件（sogou_phrase.txt）的排在前面
+;   3. 两个文件输出的文字完全相同时：自动去重，只显示一个
+;   4. 编码和普通拼音重名不算冲突，例如 ss 本来是“搜索”；现在本文件的日期时间排第 1，“搜索”退到后面
+;   5. 两份文件格式不同，不要混写：
+;        本文件：            编码,排序=短语 / 编码,排序=#表达式   注释 ; 或 #
+;        custom_phrase.txt： 短语<Tab>编码<Tab>权重                注释 #
+;
+; 六、怎么让改动生效
+;   1. 保存本文件（UTF-8 编码，不要存成 ANSI，否则中文会乱码）
+;   2. 双击同目录「编辑自定义短语.bat」：它只会打开 custom_phrase.txt，但保存后会重新部署并重启服务，
+;      对本文件同样生效；也可以手动运行 WeaselDeployer.exe /deploy 后重启 WeaselServer.exe
+;   3. 本文件由引擎启动后首次查询时读入，改完必须重启服务才会重新加载
+;   4. 重启后输入编码测试，不需要重装输入法
+;
+; 七、搜狗函数表（$ 开头，右侧为不同时间点的取值示例）
+;   $year         年(4位)        2006、2026          $year_yy       年(2位)        06、26
+;   $month        月             12、8、3            $month_mm      月             12、08、03
+;   $day          日             3、13、22           $day_dd        日             03、13、22
+;   $weekday      星期           0、1、2、5、6（0=星期日）
+;   $fullhour     时(24小时制)   2、8、13、23        $fullhour_hh   时(24小时制)   02、08、13、23
+;   $halfhour     时(12小时制)   2、8、10、12        $halfhour_hh   时(12小时制)   02、08、10、12
+;   $ampm         上午/下午英文  AM、PM              $minute        分             02、08、15、28
+;   $second       秒             02、08、15、28
+;   $year_cn      年(中文4位)    二〇二六            $year_yy_cn    年(中文2位)    二六
+;   $month_cn     月(中文)       十二、八、三        $day_cn        日(中文)       三、十三、二十二
+;   $weekday_cn   星期(中文)     日、一、二、五、六  $fullhour_cn   时(中文24时制) 二、八、十三、二十三
+;   $halfhour_cn  时(中文12时制) 二、八、十、十二    $ampm_cn       上午、下午
+;   $minute_cn    分(中文)       零二、零八、十五、二十八
+;   $second_cn    秒(中文)       零二、零八、十五、二十八
+;   额外补充（搜狗没有）：$weekday_en 英文星期 Sun/Mon/Tue/Wed/Thu/Fri/Sat
+;   未知函数名会原样保留，例如写错成 $yaer 会直接输出“$yaer”，可据此自查拼写
+;
+; 八、用法示例（自行删改；以下带 ; 的目前是注释，去掉行首分号即启用）
+; 搜狗函数表原例：输入 ss 得到 “2026年12月25日 14:29:30”
+ss,1=#$year年$month月$day_dd日 $fullhour:$minute:$second
+; 中文年月日：输入 rqcn 得到 “二〇二六年十二月二十五日”
+; rqcn,1=#$year_cn年$month_cn月$day_cn日
+; 中文时间：输入 sjcn 得到 “下午二时二十九分”
+; sjcn,1=#$ampm_cn$halfhour_cn时$minute_cn分
+; 日期加星期：输入 sswb 得到 “2026-12-25 星期五”
+; sswb,1=#$year-$month_mm-$day_dd $weekday_cn
+; 固定短语：输入 slbgs 得到 “赛鲁班工作室”
+; slbgs,1=赛鲁班工作室
+; 同一编码多条：输入 dz 时第 1 条为“赛鲁班工作室”，第 2 条为“赛鲁班工作室·联系电话”
+; dz,1=赛鲁班工作室
+; dz,2=赛鲁班工作室·联系电话
+
+
+aa,1=喷砂本色阳极
+c,1=CBETA
+ch,1=×
+chenhao,1=×
+d,1=φ
+dd,1=φ
+duyingluo,1=镀硬铬
+duyinluo,1=镀硬铬
+fai,1=φ
+fai,1=Ø
+iori,1=〽
+jd,1=#JD-$year_yy$month_mm-$day_dd$fullhour_hh-
+lrienyi,1=李仁义
+luo,1=铬
+ong,1=唵
+pf,1=mm²
+pi,1=mm²
+pin,1=mm²
+ping,1=mm²
+rq,1=#$year/$month/$day
+sanjiao,1=△
+sj,1=#$year_yy$month_mm$day_dd$fullhour_hh$minute$second
+sj,2=#$year_yy$month_mm$day_dd$fullhour_hh$minute
+sj,1=#ZH-$year_yy$month_mm-$day_dd$fullhour_hh-
+sj,1=#$year_yy$month_mm$day_dd$fullhour_hh
+td,1=⇒
+td,1=⇐
+td,1=⇔
+td,1=⇋
+td,1=⇌
+td,1=⇏
+td,1=⇎
+td,1=⇍
+td,1=⇑
+td,1=⇓
+tuid,1=⇒
+tuidaofuhao,1=⇒
+www,1=https://www.sanweimoxing.com
+x,1=×
+x,1=#XMC-$year_yy$month_mm-$day_dd$fullhour_hh-
+xm,1=#XMC-$year_yy$month_mm-$day_dd$fullhour_hh-
+xmc,1=#XMC-$year_yy$month_mm-$day_dd$fullhour_hh-
+yingebang,1=硬铬棒
+yinggebang,1=硬铬棒
+yingl,1=硬铬棒
+yingluobang,1=硬铬棒
+yinl,1=硬铬棒
+yinlu,1=硬铬棒
+yinluo,1=硬铬棒
+yinluob,1=硬铬棒
+yinluoba,1=硬铬棒
+yinluobang,1=硬铬棒
+z,1=±
+zf,1=±
+zh,1=#ZH-$year_yy$month_mm-$day_dd$fullhour_hh-
+zhijin,1=φ
+zhijing,1=φ
+zj,1=φ
+D,1=φ
