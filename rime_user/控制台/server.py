@@ -21,7 +21,7 @@ import traceback
 import webbrowser
 from http.server import ThreadingHTTPServer, BaseHTTPRequestHandler
 
-PORT = 18765
+PORT = int(os.environ.get("WEASEL_CONSOLE_PORT") or "18765")  # 可用环境变量改端口（测试用）
 HOST = "127.0.0.1"
 CREATE_NO_WINDOW = 0x08000000
 
@@ -38,7 +38,47 @@ TASKKILL = _sys_exe("taskkill.exe")
 
 CONSOLE_DIR = os.path.dirname(os.path.abspath(__file__))
 USER_DIR = os.path.dirname(CONSOLE_DIR)
-INSTALL_DIR = os.path.dirname(USER_DIR)
+
+
+def _find_install_dir():
+    """定位小狼毫程序目录：注册表（安装时写入）优先，其次相对位置，最后常见安装路径。
+    用户目录可以放在任意位置（如 %APPDATA%\\Rime），不再假设它是 安装目录\\词库。"""
+    try:
+        import winreg
+        for root, sub in ((winreg.HKEY_LOCAL_MACHINE, r"SOFTWARE\WOW6432Node\Rime\Weasel"),
+                          (winreg.HKEY_LOCAL_MACHINE, r"SOFTWARE\Rime\Weasel"),
+                          (winreg.HKEY_CURRENT_USER, r"SOFTWARE\Rime\Weasel")):
+            try:
+                with winreg.OpenKey(root, sub) as k:
+                    for name in ("WeaselRoot", "InstallDir"):
+                        try:
+                            v, _ = winreg.QueryValueEx(k, name)
+                        except OSError:
+                            continue
+                        if not v or not os.path.isdir(v):
+                            continue
+                        if os.path.exists(os.path.join(v, "WeaselDeployer.exe")):
+                            return v
+                        sub2 = os.path.join(v, "weasel-0.18.0")
+                        if os.path.exists(os.path.join(sub2, "WeaselDeployer.exe")):
+                            return sub2
+            except OSError:
+                pass
+    except Exception:
+        pass
+    rel = os.path.dirname(USER_DIR)
+    if os.path.exists(os.path.join(rel, "WeaselDeployer.exe")):
+        return rel
+    for base in (os.environ.get("ProgramFiles", r"C:\Program Files"),
+                 os.environ.get("ProgramFiles(x86)", r"C:\Program Files (x86)")):
+        for sub in ("weasel-0.18.0", ""):
+            cand = os.path.join(base, "Rime", sub) if sub else os.path.join(base, "Rime")
+            if os.path.exists(os.path.join(cand, "WeaselDeployer.exe")):
+                return cand
+    return rel
+
+
+INSTALL_DIR = _find_install_dir()
 
 WEASEL_CUSTOM = os.path.join(USER_DIR, "weasel.custom.yaml")
 DEFAULT_CUSTOM = os.path.join(USER_DIR, "default.custom.yaml")
@@ -53,8 +93,41 @@ USERDB_DIR = os.path.join(USER_DIR, "luna_pinyin.userdb")
 DEPLOYER_EXE = os.path.join(INSTALL_DIR, "WeaselDeployer.exe")
 SERVER_EXE = os.path.join(INSTALL_DIR, "WeaselServer.exe")
 
-BACKUP_ZIP = r"H:\WorkBuddyData\workspace\2026-12-25-10-31-59\小狼毫备份\weasel_rime_backup_20261225.zip"
-ONEDRIVE_ZIP = r"E:\OneDrive\临时文件\OneDrive\小狼毫备份\weasel_rime_backup_20261225.zip"
+# 本机原有备份位置（存在则沿用旧文件名，保持行为不变）；其它电脑自动改用 用户目录\备份
+LEGACY_BACKUP_DIR = r"H:\WorkBuddyData\workspace\2026-12-25-10-31-59\小狼毫备份"
+LEGACY_BACKUP_NAME = "weasel_rime_backup_20261225.zip"
+# 本机原有 OneDrive 目录（存在则沿用）；其它电脑按环境变量 / 用户目录自动探测
+LEGACY_ONEDRIVE_DIR = r"E:\OneDrive\临时文件\OneDrive\小狼毫备份"
+
+
+def _backup_dir():
+    if os.path.isdir(LEGACY_BACKUP_DIR):
+        return LEGACY_BACKUP_DIR
+    return os.path.join(USER_DIR, "备份")
+
+
+def _onedrive_dir():
+    """返回 OneDrive 下用于存放备份的目录（不保证已存在）；检测不到返回空串。"""
+    if os.path.isdir(os.path.dirname(LEGACY_ONEDRIVE_DIR)):
+        return LEGACY_ONEDRIVE_DIR
+    for env in ("OneDrive", "OneDriveConsumer", "OneDriveCommercial"):
+        root = os.environ.get(env)
+        if root and os.path.isdir(root):
+            return os.path.join(root, "小狼毫备份")
+    root = os.path.join(os.path.expanduser("~"), "OneDrive")
+    if os.path.isdir(root):
+        return os.path.join(root, "小狼毫备份")
+    return ""
+
+
+def backup_paths():
+    """返回 (备份目录, 备份 zip 路径, OneDrive 目录, OneDrive zip 路径)。"""
+    bdir = _backup_dir()
+    name = LEGACY_BACKUP_NAME if bdir == LEGACY_BACKUP_DIR else ("weasel_rime_backup_%s.zip" % time.strftime("%Y%m%d"))
+    bzip = os.path.join(bdir, name)
+    odir = _onedrive_dir()
+    ozip = os.path.join(odir, name) if odir else ""
+    return bdir, bzip, odir, ozip
 
 INDEX_HTML = os.path.join(CONSOLE_DIR, "index.html")
 ERROR_LOG = os.path.join(CONSOLE_DIR, "server_error.log")
@@ -345,10 +418,11 @@ def read_state():
         sync_dir = os.path.join(USER_DIR, "sync")
 
     db_size, db_files = _dir_size(USERDB_DIR)
-    bk = {"path": BACKUP_ZIP, "exists": os.path.exists(BACKUP_ZIP),
-          "size": os.path.getsize(BACKUP_ZIP) if os.path.exists(BACKUP_ZIP) else 0,
-          "mtime": time.strftime("%m-%d %H:%M", time.localtime(os.path.getmtime(BACKUP_ZIP))) if os.path.exists(BACKUP_ZIP) else "",
-          "onedrive": ONEDRIVE_ZIP, "onedrive_exists": os.path.exists(ONEDRIVE_ZIP)}
+    bdir, bzip, odir, ozip = backup_paths()
+    bk = {"path": bzip, "exists": os.path.exists(bzip),
+          "size": os.path.getsize(bzip) if os.path.exists(bzip) else 0,
+          "mtime": time.strftime("%m-%d %H:%M", time.localtime(os.path.getmtime(bzip))) if os.path.exists(bzip) else "",
+          "onedrive": ozip, "onedrive_exists": bool(ozip and os.path.exists(ozip))}
 
     return {
         "settings": settings,
@@ -371,8 +445,8 @@ def read_state():
             "version": "Weasel 0.18.0 / librime 1.18.0",
             "user_dir": USER_DIR, "install_dir": INSTALL_DIR, "console_dir": CONSOLE_DIR,
             "backup": bk,
-            "onedrive_root": os.path.dirname(os.path.dirname(ONEDRIVE_ZIP)),
-            "onedrive_root_exists": os.path.isdir(os.path.dirname(os.path.dirname(ONEDRIVE_ZIP))),
+            "onedrive_root": odir,
+            "onedrive_root_exists": bool(odir) and os.path.isdir(odir),
             "sync_dir": sync_dir, "sync_dir_exists": os.path.isdir(sync_dir),
             "server_running": is_server_running(),
             "deployer_running": is_process_running("WeaselDeployer.exe"),
@@ -754,24 +828,34 @@ def lastpick_op(action, data):
 # ---------------------------------------------------------------- 备份
 
 def do_backup():
-    if not os.path.exists(BACKUP_ZIP):
-        raise RuntimeError("找不到现有备份包：" + BACKUP_ZIP)
+    bdir, bzip, odir, ozip = backup_paths()
+    os.makedirs(bdir, exist_ok=True)
     was_running = is_server_running()
     if was_running:
         subprocess.run([TASKKILL, "/IM", "WeaselServer.exe", "/F"], timeout=20,
                        capture_output=True, creationflags=CREATE_NO_WINDOW)
         time.sleep(1.0)
+    copied = False
     try:
-        with zipfile.ZipFile(BACKUP_ZIP) as z:
-            keep = [(i, z.read(i.filename)) for i in z.infolist()
-                    if not i.filename.startswith("rime_user/")]
-        # 若备份包所在目录放有最新的 README.txt，则用它替换包内说明
-        readme_path = os.path.join(os.path.dirname(BACKUP_ZIP), "README.txt")
+        keep = []
+        if os.path.exists(bzip):
+            with zipfile.ZipFile(bzip) as z:
+                keep = [(i, z.read(i.filename)) for i in z.infolist()
+                        if not i.filename.startswith("rime_user/")]
+        # 若备份包所在目录放有最新的 README.txt，则用它替换包内说明（包内没有该条目时补进去）
+        readme_path = os.path.join(bdir, "README.txt")
+        has_readme = any(info.filename == "README.txt" for info, _ in keep)
         if os.path.isfile(readme_path):
             with open(readme_path, "rb") as f:
                 readme_data = f.read()
-            keep = [(info, readme_data if info.filename == "README.txt" else data)
-                    for info, data in keep]
+            if has_readme:
+                keep = [(info, readme_data if info.filename == "README.txt" else data)
+                        for info, data in keep]
+            else:
+                zi = zipfile.ZipInfo("README.txt", date_time=time.localtime()[:6])
+                zi.compress_type = zipfile.ZIP_DEFLATED
+                zi.external_attr = 0o644 << 16
+                keep.append((zi, readme_data))
         entries = []
         for f in RIME_FILES:
             p = os.path.join(USER_DIR, f)
@@ -789,7 +873,7 @@ def do_backup():
                     full = os.path.join(root, fn)
                     rel = os.path.relpath(full, USER_DIR).replace("\\", "/")
                     entries.append(("rime_user/" + rel, full))
-        tmp = BACKUP_ZIP + ".tmp"
+        tmp = bzip + ".tmp"
         with zipfile.ZipFile(tmp, "w", zipfile.ZIP_DEFLATED, compresslevel=6) as z:
             for info, data in keep:
                 zi = zipfile.ZipInfo(info.filename, date_time=time.localtime()[:6])
@@ -798,21 +882,23 @@ def do_backup():
                 z.writestr(zi, data)
             for arc, full in entries:
                 z.write(full, arc)
-        os.replace(tmp, BACKUP_ZIP)
-        copied = False
-        if os.path.isdir(os.path.dirname(ONEDRIVE_ZIP)):
-            shutil.copyfile(BACKUP_ZIP, ONEDRIVE_ZIP)
-            copied = True
+        os.replace(tmp, bzip)
+        if odir and os.path.isdir(odir):
+            try:
+                shutil.copyfile(bzip, ozip)
+                copied = True
+            except OSError:
+                copied = False
     finally:
         if was_running:
             subprocess.Popen([SERVER_EXE], cwd=INSTALL_DIR,
                              creationflags=0x00000008 | 0x00000200, close_fds=True)
             time.sleep(2.0)
-    with open(BACKUP_ZIP, "rb") as f:
+    with open(bzip, "rb") as f:
         sha = hashlib.sha256(f.read()).hexdigest()
-    return {"ok": True, "size": os.path.getsize(BACKUP_ZIP), "sha256": sha,
+    return {"ok": True, "size": os.path.getsize(bzip), "sha256": sha,
             "files": len(entries), "onedrive": copied,
-            "msg": "备份完成：%s 字节，%d 个文件%s" % (os.path.getsize(BACKUP_ZIP), len(entries),
+            "msg": "备份完成：%s 字节，%d 个文件%s" % (os.path.getsize(bzip), len(entries),
                                                  "，已同步 OneDrive" if copied else "（未找到 OneDrive 目录）")}
 
 
@@ -822,8 +908,8 @@ OPEN_TARGETS = {
     "user_dir": lambda: USER_DIR,
     "install_dir": lambda: INSTALL_DIR,
     "console_dir": lambda: CONSOLE_DIR,
-    "backup_dir": lambda: os.path.dirname(BACKUP_ZIP),
-    "onedrive_dir": lambda: os.path.dirname(ONEDRIVE_ZIP),
+    "backup_dir": lambda: backup_paths()[0],
+    "onedrive_dir": lambda: backup_paths()[2] or backup_paths()[0],
     "custom_phrase": lambda: CUSTOM_PHRASE,
     "sogou_phrase": lambda: SOGOU_PHRASE,
     "last_pick": lambda: LAST_PICK,
@@ -1019,13 +1105,23 @@ class Handler(BaseHTTPRequestHandler):
             pass
 
 
+def _find_edge():
+    pf86 = os.environ.get("ProgramFiles(x86)", r"C:\Program Files (x86)")
+    pf = os.environ.get("ProgramFiles", r"C:\Program Files")
+    local = os.environ.get("LOCALAPPDATA", "")
+    for base in (pf86, pf, local):
+        if base:
+            p = os.path.join(base, "Microsoft", "Edge", "Application", "msedge.exe")
+            if os.path.exists(p):
+                return p
+    return ""
+
+
 def open_window():
-    edge = r"C:\Program Files (x86)\Microsoft\Edge\Application\msedge.exe"
-    edge2 = r"C:\Program Files\Microsoft\Edge\Application\msedge.exe"
     url = "http://127.0.0.1:%d/" % PORT
     try:
-        if os.path.exists(edge) or os.path.exists(edge2):
-            exe = edge if os.path.exists(edge) else edge2
+        exe = _find_edge()
+        if exe:
             subprocess.Popen([exe, "--app=" + url.rstrip("/"),
                               "--user-data-dir=" + os.path.join(CONSOLE_DIR, ".edge-profile"),
                               "--window-size=1180,840", "--no-first-run"],
