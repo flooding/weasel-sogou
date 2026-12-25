@@ -319,12 +319,30 @@ def _dir_size(path):
     return total, files
 
 
+def read_sync_dir():
+    """读取 installation.yaml 里的 sync_dir（小狼毫「用户资料同步」写入的目录）。"""
+    p = os.path.join(USER_DIR, "installation.yaml")
+    try:
+        with open(p, encoding="utf-8", errors="replace") as f:
+            for line in f:
+                s = line.strip()
+                if s.startswith("sync_dir:"):
+                    v = s.split(":", 1)[1].strip().strip('"').strip("'")
+                    return v.replace("\\\\", "\\")
+    except Exception:
+        pass
+    return ""
+
+
 def read_state():
     settings = read_settings()
     custom, custom_bad = parse_custom_phrases()
     sogou, sogou_bad = parse_sogou_phrases()
     last_pick = parse_last_pick()
     symbols = parse_symbols()
+    sync_dir = read_sync_dir()
+    if not sync_dir:
+        sync_dir = os.path.join(USER_DIR, "sync")
 
     db_size, db_files = _dir_size(USERDB_DIR)
     bk = {"path": BACKUP_ZIP, "exists": os.path.exists(BACKUP_ZIP),
@@ -353,6 +371,9 @@ def read_state():
             "version": "Weasel 0.18.0 / librime 1.18.0",
             "user_dir": USER_DIR, "install_dir": INSTALL_DIR, "console_dir": CONSOLE_DIR,
             "backup": bk,
+            "onedrive_root": os.path.dirname(os.path.dirname(ONEDRIVE_ZIP)),
+            "onedrive_root_exists": os.path.isdir(os.path.dirname(os.path.dirname(ONEDRIVE_ZIP))),
+            "sync_dir": sync_dir, "sync_dir_exists": os.path.isdir(sync_dir),
             "server_running": is_server_running(),
             "deployer_running": is_process_running("WeaselDeployer.exe"),
             "port": PORT,
