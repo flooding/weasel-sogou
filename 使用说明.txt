@@ -154,3 +154,37 @@
 - 请注意：不要再用“小狼毫设置（WeaselDeployer 设置界面）”改选项或勾方案，它保存时会
   重写 default.custom.yaml / weasel.custom.yaml 冲掉控制台里的设置；若误点，在控制台
   里重新改回即可。控制台不修改 rime.lua，动态短语/纠错排序/选词记忆逻辑仍在 rime.lua。
+
+
+七、关于“绿色版”与同步账号
+------------------------------------------------------------
+1. 恢复包不是绿色软件
+   - zip 可以解压到任何地方（任意盘、U 盘、中文或带空格的文件夹都行），
+     解压不受限制；zip 本身不写注册表、不建快捷方式（安装小狼毫的动作
+     由包内安装器完成）。
+   - 但它不是“解压即用的便携输入法”：必须先由 installer 里的安装器装好
+     小狼毫，再由 RESTORE.bat 把 rime_user 复制进本机用户目录并重新部署
+     才生效，不能在压缩包或解压目录里直接运行。
+   - RESTORE.bat 会依次在 C://Program Files\Rime\weasel-0.18.0\、
+     C://Program Files (x86)\Rime\weasel-0.18.0\、D://Program Files\Rime\weasel-0.18.0\
+     查找 WeaselDeployer.exe；若新机装到别处，脚本会提示找不到——此时配置
+     已复制完成，只需手动到安装目录运行一次 WeaselDeployer.exe /deploy。
+   - 控制台、齿轮按钮的路径是按本机 D 盘安装位置写好的：换机装到别处时，
+     需把 控制台\小狼毫齿轮.ahk 顶部的 CONSOLE_BAT / CONSOLE_DIR 改成新路径，
+     并在“启动”文件夹重新建快捷方式；控制台本身（控制台\server.py）按
+     自身所在位置自动推算目录，无需改路径。
+
+2. 个人设置同步与账号
+   - 换机备份（OneDrive）：控制台“立即备份并同步”只是把 zip 复制到本机
+     OneDrive 文件夹（当前 E://OneDrive//临时文件//OneDrive//小狼毫备份//），真正上传
+     云端靠本机登录的 OneDrive 客户端（微软账号）。没登录、退出账号或换
+     别的微软账号时，文件只留在本机不会上云；换机后请先登录同一个微软
+     账号，再从 OneDrive 取回 zip。备份包不含账号、密码、密钥。
+   - 小狼毫自带“用户资料同步”（开始菜单同名项 / 控制台“小狼毫工具”页）：
+     执行 WeaselDeployer.exe /sync，不绑定账号，只把用户词库和配置同步到
+     installation.yaml 的 sync_dir（本机当前 D://Program Files\Rime\weasel-0.18.0\词库\sync）。
+     想多机同步，可把 sync_dir 改为网盘（OneDrive / 坚果云等）的同步目录，
+     并让各机登录同一网盘账号。
+   - 控制台“维护与备份”页底部有“个人设置同步与账号（备注）”卡片，会实时
+     显示当前 OneDrive 目录与 sync_dir 是否存在；“小狼毫工具”页的资料同步
+     条目下方也会显示当前同步目录。
