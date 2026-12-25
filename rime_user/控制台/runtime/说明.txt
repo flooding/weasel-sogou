@@ -1,0 +1,8 @@
+﻿本目录是「小狼毫控制台」自带的便携运行环境，让没有装过 Python / AutoHotkey 的电脑也能直接用。
+
+python\       精简版 Python 3.13（官方 PSF 许可证，见 python\LICENSE.txt），只保留控制台需要的标准库，
+              不装到系统里、不改注册表 / PATH。
+AutoHotkeyU64.exe   候选窗齿轮按钮用的 AutoHotkey v1.1（GPLv2，来源 https://www.autohotkey.com/ ），
+              若新电脑已安装 AutoHotkey，一键安装程序会优先用系统里已装的版本。
+
+启动小狼毫控制台.bat 会优先使用 python\pythonw.exe；删除本目录不影响控制台在有 Python 的电脑上使用。
