@@ -10,6 +10,8 @@ start /wait notepad.exe "%~dp0custom_phrase.txt"
 
 set "WD="
 if exist "%~dp0..\WeaselDeployer.exe" set "WD=%~dp0.."
+if not defined WD for /f "tokens=2,*" %%A in ('reg query "HKLM\SOFTWARE\WOW6432Node\Rime\Weasel" /v WeaselRoot 2^>nul ^| find /i "WeaselRoot"') do set "WD=%%B"
+if not defined WD for /f "tokens=2,*" %%A in ('reg query "HKLM\SOFTWARE\Rime\Weasel" /v WeaselRoot 2^>nul ^| find /i "WeaselRoot"') do set "WD=%%B"
 if not defined WD if exist "D:\Program Files\Rime\weasel-0.18.0\WeaselDeployer.exe" set "WD=D:\Program Files\Rime\weasel-0.18.0"
 if not defined WD if exist "C:\Program Files\Rime\weasel-0.18.0\WeaselDeployer.exe" set "WD=C:\Program Files\Rime\weasel-0.18.0"
 if not defined WD if exist "C:\Program Files (x86)\Rime\weasel-0.18.0\WeaselDeployer.exe" set "WD=C:\Program Files (x86)\Rime\weasel-0.18.0"
