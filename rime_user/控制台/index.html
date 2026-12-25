@@ -572,9 +572,9 @@ function pageMaint(){
   <div class="card">
     <div class="row">
       <div class="rt grow"><div class="t">备份包</div>
-        <div class="d">包内含：全部配置、搜狗词库、符号词典、短语、选词记忆、学习记录、控制台本身、小狼毫安装器、RESTORE.bat。<br>
+        <div class="d">包内含：全部配置、搜狗词库、符号词典、短语、选词记忆、学习记录、控制台与自带运行环境、小狼毫安装器、一键安装配置程序、RESTORE.bat。<br>
         本机：<span class="pathline">${esc(bk.path)}</span><br>
-        OneDrive：<span class="pathline">${esc(bk.onedrive)}</span> ${bk.onedrive_exists?'':'<span style="color:#c8452c">（目录未找到）</span>'}</div></div>
+        OneDrive：${bk.onedrive?'<span class="pathline">'+esc(bk.onedrive)+'</span> '+(bk.onedrive_exists?'':'<span style="color:#c8452c">（目录未找到）</span>'):'<span style="color:#c8452c">（本机未检测到 OneDrive，备份只保存在本机）</span>'}</div></div>
       <div style="text-align:right">
         <div class="bk-size">${bk.exists?fmtBytes(bk.size):'—'}<br><small>${esc(bk.mtime)}</small></div>
         <button class="btn primary" id="btnBackup">立即备份并同步</button>
@@ -585,11 +585,11 @@ function pageMaint(){
   <div class="sec-title">个人设置同步与账号（备注）</div>
   <div class="card pad about">
     <p><b>① 换机备份（OneDrive）——需要微软账号</b><br>
-      备份包由本机 OneDrive 客户端自动上传到云端，用的是本机当前登录的微软账号（同步目录：<span class="pathline">${esc(m.onedrive_root)}</span>，${m.onedrive_root_exists?'已就绪':'未找到，仅保存在本机'}）。没登录 OneDrive、退出账号或换了另一个微软账号时，文件只会留在本机，不会出现在云端；换机后请先登录<b>同一个微软账号</b>，再到 OneDrive 的「小狼毫备份」文件夹把 zip 取回。备份包内不含账号、密码、密钥等任何凭据。</p>
+      备份包由本机 OneDrive 客户端自动上传到云端，用的是本机当前登录的微软账号（${m.onedrive_root?'同步目录：<span class="pathline">'+esc(m.onedrive_root)+'</span>，'+(m.onedrive_root_exists?'已就绪':'未找到，仅保存在本机'):'<b>本机未检测到 OneDrive</b>，备份只保存在本机'}）。没登录 OneDrive、退出账号或换了另一个微软账号时，文件只会留在本机，不会出现在云端；换机后请先登录<b>同一个微软账号</b>，再到 OneDrive 的「小狼毫备份」文件夹把 zip 取回。备份包内不含账号、密码、密钥等任何凭据。</p>
     <p><b>② 小狼毫自带「用户资料同步」——不绑定账号，只看目录</b><br>
       在「小狼毫工具」里点「用户资料同步」实际执行的是 <code>WeaselDeployer.exe /sync</code>，只把用户词库与配置同步到 <code>installation.yaml</code> 中 <code>sync_dir</code> 指定的目录（当前：<span class="pathline">${esc(m.sync_dir)}</span>${m.sync_dir_exists?'，目录已存在':'，目录尚未生成，首次同步时自动创建'}）。它不上传云端、不需要账号；若想在多台电脑间同步，可把 <code>sync_dir</code> 改成网盘（OneDrive / 坚果云等）的同步目录，并让各台电脑都登录同一网盘账号。</p>
-    <p><b>③ 恢复包不是绿色软件</b><br>
-      zip 可解压到任意位置（任意盘符、U 盘、中文或带空格的路径均可），但它是“备份恢复包”而非便携输入法：须<b>先安装小狼毫</b>（包内附 installer），再双击 <code>RESTORE.bat</code>，由它把 <code>rime_user</code> 复制进本机小狼毫用户目录并重新部署后才生效，不能解压后直接运行。若换机后把小狼毫装在非常见位置（非 C:\\ 或 D:\\Program Files），<code>RESTORE.bat</code> 可能提示找不到 WeaselDeployer.exe，此时手动到安装目录运行一次 <code>WeaselDeployer.exe /deploy</code> 即可。</p>
+    <p><b>③ 恢复包不是绿色软件；换新电脑请用「一键安装配置」</b><br>
+      zip 可解压到任意位置（任意盘符、U 盘、中文或带空格的路径均可），但它不是解压即用的便携输入法：<b>在新电脑上请双击包内的 <code>一键安装配置.bat</code></b>，程序会自动装好小狼毫（含简体中文输入法注册）、把配置与词库复制到当前用户目录、配好控制台运行环境与候选窗齿轮、建好快捷方式并重新部署，全程无需手工步骤。老的 <code>RESTORE.bat</code> 仅作手工恢复备用：需先自行安装小狼毫，它只负责复制 <code>rime_user</code> 并部署。</p>
   </div>
 
   <div class="sec-title">快捷打开</div>
@@ -659,7 +659,7 @@ function pageAbout(){
        安装目录：<span class="pathline">${esc(m.install_dir)}</span></p>
     <p>功能一览：每页候选数 · 首字母简拼 · 拼音纠错 5 项 · 模糊音 3 组 · 竖排/横排 · 3 套配色 · 字号 · Shift 切换/全半角/中英标点 ·
        固定短语增删改 · 搜狗函数短语（$year 等 25 个函数） · 符号词典浏览 · 选词记忆管理 · 一键重新部署 · 一键备份与 OneDrive 同步。</p>
-    <p><b>同步与账号备注：</b>换机备份包靠本机 OneDrive 客户端（微软账号）上传/取回，未登录同一微软账号不会同步到云端；小狼毫自带「用户资料同步」（/sync）只写入 <code>installation.yaml</code> 的 <code>sync_dir</code> 目录（当前：<span class="pathline">${esc(m.sync_dir)}</span>），不绑定账号。恢复包不是绿色软件：解压位置任意，但需先安装小狼毫、再由 <code>RESTORE.bat</code> 恢复到用户目录才生效。详见「维护与备份」页备注。</p>
+    <p><b>同步与账号备注：</b>换机备份包靠本机 OneDrive 客户端（微软账号）上传/取回，未登录同一微软账号不会同步到云端；小狼毫自带「用户资料同步」（/sync）只写入 <code>installation.yaml</code> 的 <code>sync_dir</code> 目录（当前：<span class="pathline">${esc(m.sync_dir)}</span>），不绑定账号。恢复包不是绿色软件：解压位置任意，但换新电脑需双击包内 <code>一键安装配置.bat</code> 自动安装配置（或按老办法先装小狼毫再用 <code>RESTORE.bat</code> 恢复）才生效。详见「维护与备份」页备注。</p>
     <p style="color:#8b9099;font-size:12.5px">本工具只读写本机小狼毫用户目录里的文本配置，不联网、不上传任何内容；修改记录前会自动做 .tmp 原子写入。</p>
   </div>`;
 }
