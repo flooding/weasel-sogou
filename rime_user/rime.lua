@@ -555,11 +555,27 @@ local V_MENU = {
 }
 
 local function v_yield_menu(yield, seg)
-  local tag = "V模式·菜单"
+  -- 第 1 页：1~9、0 十类符号入口（每项带示例注释）
   for _, it in ipairs(V_MENU) do
-    -- 候选显示为「1 标点符号」+ 灰色示例；直接按对应数字键继续输入即可
     yield(Candidate("v_mode", seg.start, seg._end, it[2], it[3]))
   end
+  -- 第 2 页：快捷功能（Page_Down / = / . 翻到下一页，Page_Up / - / , 回上一页）
+  yield(Candidate("v_mode", seg.start, seg._end, "打开控制台", "打开小狼毫控制台（设置/说明/维护）"))
+  for i = 1, 9 do
+    -- uniquifier 会过滤同文候选：末尾加零宽空格让 9 个「待用」各自占位，显示仍是「待用」
+    yield(Candidate("v_mode", seg.start, seg._end,
+      "待用" .. string.rep("\u{200B}", i), "预留快捷功能"))
+  end
+end
+
+-- 打开小狼毫控制台：调用用户目录下 ASCII 文件名的启动脚本（避免 Lua 源串 UTF-8 与系统 GBK 路径混用）
+local function v_open_console(ctx)
+  local ok = pcall(function()
+    local bat = (get_user_dir() .. "/open_console.bat"):gsub("/", "\\")
+    os.execute('start "" "' .. bat .. '"')
+  end)
+  if ctx then pcall(function() ctx:clear() end) end
+  return ok
 end
 
 -- 日期候选（v2012.1.1 / v2024-8-23 / v2012/1/1 / v20261226）
@@ -723,9 +739,34 @@ function v_mode_processor(key, env)
   -- 只接管普通键与 Shift 组合键，其余组合键交还系统
   if (tonumber(key.modifier) or 0) >= 4 then return 2 end
   local repr = key:repr()
-  -- 单敲 v 弹出功能菜单时，空格不提交菜单里的说明文字
-  if inp == "v" and repr == "space" and (tonumber(key.modifier) or 0) < 4 then
-    return 1
+  -- 单敲 v 弹出功能菜单时：分页键交还原生 key_binder / pager；
+  -- 第 2 页按 1 打开控制台，2~0 待用仅吞键；空格/回车不提交菜单里的说明文字
+  if inp == "v" then
+    local sel = nil
+    pcall(function() sel = ctx:get_selected_candidate() end)
+    local ctext = (sel and sel.text) or ""
+    local on_page2 = (ctext == "打开控制台") or (ctext:sub(1, 6) == "待用")
+    if repr == "Prior" or repr == "Next" or repr == "Page_Up" or repr == "Page_Down"
+        or repr == "equal" or repr == "minus" or repr == "period"
+        or (repr == "comma" and on_page2) then
+      return 2
+    end
+    if repr == "comma" then return 1 end
+    if on_page2 then
+      if repr == "1" then
+        v_open_console(ctx)
+        return 1
+      end
+      if ctext == "打开控制台" and (repr == "space" or repr == "Return") then
+        v_open_console(ctx)
+        return 1
+      end
+      if V_REPR[repr] or repr == "space" or repr == "Return" or repr == "KP_Enter" then
+        return 1
+      end
+    elseif repr == "space" or repr == "Return" or repr == "KP_Enter" then
+      return 1
+    end
   end
   local ch = V_REPR[repr]
   if not ch and repr:match("^Shift%+") then
