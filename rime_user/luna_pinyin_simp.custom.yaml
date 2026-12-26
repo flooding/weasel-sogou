@@ -45,9 +45,9 @@ patch:
   # 否则数字键会被当成选候选、运算符会被标点拦截
   "engine/processors":
     - lua_processor@caps_shift_helper
+    - lua_processor@v_mode_processor
     - ascii_composer
     - recognizer
-    - lua_processor@v_mode_processor
     - key_binder
     - speller
     - punctuator
