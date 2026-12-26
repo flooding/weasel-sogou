@@ -466,9 +466,9 @@ function pagePhrase(){
     <div class="rt"><div class="t">v + 小数</div><div class="d">财务大写金额优先。如 <code>v34.56</code> → 叁拾肆元伍角陆分，并附小写金额与中文读数。</div></div>
     <div class="rt"><div class="t">v + 日期</div><div class="d"><code>v2012.1.1</code>、<code>v2024-8-23</code>、<code>v20261226</code> → 中文/阿拉伯日期、英文月份、星期与距今天数。</div></div>
     <div class="rt"><div class="t">v + 算式与函数</div><div class="d">支持 + − * / ^ mod(%) 与括号，以及 <code>sqrt abs round floor ceil exp ln log sin cos tan arcsin arccos arctan sum avg var stdev min max</code>（三角函数按角度制）。如 <code>v2*3+4</code> → 10，<code>v2^3</code> → 8，<code>vsqrt(4)</code> → 2，<code>vavg(1,2,3)</code> → 2，<code>v10mod3</code> → 1。</div></div>
-    <div class="rt"><div class="t">单敲 v 弹功能菜单</div><div class="d">直接按 <code>v</code> 弹出一页 1~9、0 十项注释：<code>1</code> 标点符号 · <code>2</code> 数字序号 · <code>3</code> 数学单位 · <code>4</code> 日文平假名 · <code>5</code> 日文片假名 · <code>6</code> 希腊拉丁字母 · <code>7</code> 俄文字母 · <code>8</code> 拼音注音 · <code>9</code> 制表符框图 · <code>0</code> 图形符号（每项带示例注释）；再按对应数字键进入该类符号。</div></div>
+    <div class="rt"><div class="t">单敲 v 弹两页功能菜单</div><div class="d">直接按 <code>v</code> 弹出功能菜单（每页 1~9、0）。<b>第 1 页</b>：<code>1</code> 标点符号 · <code>2</code> 数字序号 · <code>3</code> 数学单位 · <code>4</code> 日文平假名 · <code>5</code> 日文片假名 · <code>6</code> 希腊拉丁字母 · <code>7</code> 俄文字母 · <code>8</code> 拼音注音 · <code>9</code> 制表符框图 · <code>0</code> 图形符号（每项带示例注释），再按对应数字键进入该类符号。<b>第 2 页</b>：<code>1</code> 打开控制台 · <code>2</code>~<code>0</code> 待用（预留快捷功能）。翻页键：<code>PageDown</code> / <code>=</code> / <code>.</code> 下一页，<code>PageUp</code> / <code>-</code> / <code>,</code> 上一页。</div></div>
     <div class="rt"><div class="t">v0 ~ v9 十类符号</div><div class="d"><code>v1</code> 标点 · <code>v2</code> 数字序号 · <code>v3</code> 数学单位 · <code>v4</code> 平假名 · <code>v5</code> 片假名 · <code>v6</code> 希腊拉丁 · <code>v7</code> 俄文 · <code>v8</code> 拼音注音 · <code>v9</code> 制表符 · <code>v0</code> 图形符号（★ ♥ ♪ ☀ ✔ ⚡）；输入后翻页选字符。</div></div>
-    <div class="rt"><div class="t">怎么选候选</div><div class="d">V 模式下数字键继续作为输入，不用于选第几条；请用 ↑/↓ 加空格或鼠标点选。<code>v</code> 菜单页按空格不会把说明文字上屏。</div></div>
+    <div class="rt"><div class="t">怎么选候选 / 菜单动作</div><div class="d">V 模式下数字键继续作为输入，不用于选第几条；请用 ↑/↓ 加空格或鼠标点选。<code>v</code> 菜单页按空格/回车不会把说明文字上屏；第 2 页按 <code>1</code>（或高亮「打开控制台」时按空格/回车）打开小狼毫控制台，<code>2</code>~<code>0</code> 待用不响应。</div></div>
   </div>`;
   }
   return bar + `
@@ -668,7 +668,7 @@ function pageAbout(){
     <p>用户目录：<span class="pathline">${esc(m.user_dir)}</span><br>
        安装目录：<span class="pathline">${esc(m.install_dir)}</span></p>
     <p>功能一览：每页候选数 · 首字母简拼 · 拼音纠错 5 项 · 模糊音 3 组 · 竖排/横排 · 3 套配色 · 字号 · Shift 切换/全半角/中英标点 ·
-       固定短语增删改 · 搜狗函数短语（$year 等 25 个函数） · 搜狗 V 模式（单敲 v 弹 1~9、0 菜单 · 数字/金额/日期/算式函数 · v0~v9 十类符号） · CapsLock 大写模式下 Shift 仍可切中英 · 符号词典浏览 · 选词记忆管理 · 一键重新部署 · 一键备份与 OneDrive 同步。</p>
+       固定短语增删改 · 搜狗函数短语（$year 等 25 个函数） · 搜狗 V 模式（单敲 v 弹两页菜单：第 1 页 v1~v9/v0 符号 · 第 2 页 1 打开控制台、2~0 待用；数字/金额/日期/算式函数） · CapsLock 大写模式下 Shift 仍可切中英 · 符号词典浏览 · 选词记忆管理 · 一键重新部署 · 一键备份与 OneDrive 同步。</p>
     <p><b>同步与账号备注：</b>换机备份包靠本机 OneDrive 客户端（微软账号）上传/取回，未登录同一微软账号不会同步到云端；小狼毫自带「用户资料同步」（/sync）只写入 <code>installation.yaml</code> 的 <code>sync_dir</code> 目录（当前：<span class="pathline">${esc(m.sync_dir)}</span>），不绑定账号。恢复包不是绿色软件：解压位置任意，但换新电脑需双击包内 <code>一键安装配置.bat</code> 自动安装配置（或按老办法先装小狼毫再用 <code>RESTORE.bat</code> 恢复）才生效。详见「维护与备份」页备注。</p>
     <p style="color:#8b9099;font-size:12.5px">本工具只读写本机小狼毫用户目录里的文本配置，不联网、不上传任何内容；修改记录前会自动做 .tmp 原子写入。</p>
   </div>`;
