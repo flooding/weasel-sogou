@@ -3,6 +3,8 @@
 -- 由 luna_pinyin_simp.custom.yaml 调用：
 --   lua_translator@sogou_phrase  读取 sogou_phrase.txt，支持搜狗式 “编码,排序=#表达式”
 --   lua_translator@date_time     内置动态编码（不需要配置，开箱即用）
+--   lua_translator@v_mode        搜狗 V 模式（数字/金额/日期/算式/符号）
+--   lua_processor@v_mode         V 模式按键接管（须位于 selector 之前）
 --   lua_filter@promote_dynamic   把动态短语候选提到候选栏最前面
 --
 -- 内置动态编码：
@@ -205,7 +207,508 @@ function sogou_phrase(input, seg)
 end
 
 -- ============================================================
--- 四、候选排序：最近选词 > 动态/自定义短语 > 纠错单字 > 其他
+-- 四、搜狗 V 模式（v + 数字 / 小数金额 / 日期 / 算式函数 / v1~v9 符号）
+--     接入方式：
+--       engine/processors 中 lua_processor@v_mode 位于 selector 之前，
+--         接管 V 模式下的数字与运算符按键，避免被选候选或标点拦截；
+--       recognizer/patterns/v_mode 把整串 v 输入切成 tag=v_mode 的段；
+--       engine/translators 中 lua_translator@v_mode 产出候选。
+-- ============================================================
+
+local V_CN_S = { "零", "一", "二", "三", "四", "五", "六", "七", "八", "九" }
+local V_CN_F = { "零", "壹", "贰", "叁", "肆", "伍", "陆", "柒", "捌", "玖" }
+local V_UNIT_S = { "", "十", "百", "千" }
+local V_UNIT_F = { "", "拾", "佰", "仟" }
+local V_BIG = { "", "万", "亿", "兆" }
+local V_MONTH_EN = {
+  "January", "February", "March", "April", "May", "June",
+  "July", "August", "September", "October", "November", "December",
+}
+
+-- 中文整数（小写 / 大写），支持 0 ~ 9999 兆
+local function v_cn_int(n, formal)
+  if n == 0 then return "零" end
+  local digits = formal and V_CN_F or V_CN_S
+  local units = formal and V_UNIT_F or V_UNIT_S
+  local neg = n < 0
+  if neg then n = -n end
+  local groups = {}
+  while n > 0 do
+    groups[#groups + 1] = n % 10000
+    n = math.floor(n / 10000)
+  end
+  local parts = {}
+  for gi = #groups, 1, -1 do
+    local g = groups[gi]
+    if g ~= 0 then
+      local s, zero = "", false
+      for pos = 4, 1, -1 do
+        local d = math.floor(g / (10 ^ (pos - 1))) % 10
+        if d == 0 then
+          zero = true
+        else
+          if zero and s ~= "" then s = s .. "零" end
+          s = s .. digits[d + 1] .. units[pos]
+          zero = false
+        end
+      end
+      if #parts > 0 and g < 1000 then s = "零" .. s end
+      -- 最高组 10~19 省略开头的「一」：12 → 十二
+      if gi == #groups and g >= 10 and g < 20 then
+        s = s:gsub("^一", "", 1)
+      end
+      parts[#parts + 1] = s .. (V_BIG[gi] or "")
+    end
+  end
+  return (neg and "负" or "") .. table.concat(parts)
+end
+
+-- 逐位读法：123 → 一二三 / 壹贰叁
+local function v_cn_digits(s, formal)
+  local digits = formal and V_CN_F or V_CN_S
+  local out = {}
+  for i = 1, #s do
+    local c = s:sub(i, i)
+    if c >= "0" and c <= "9" then out[#out + 1] = digits[tonumber(c) + 1] end
+  end
+  return table.concat(out)
+end
+
+local function v_roman(n)
+  if n < 1 or n > 3999 then return nil end
+  local vals = { 1000, 900, 500, 400, 100, 90, 50, 40, 10, 9, 5, 4, 1 }
+  local syms = { "M", "CM", "D", "CD", "C", "XC", "L", "XL", "X", "IX", "V", "IV", "I" }
+  local out = {}
+  for i, v in ipairs(vals) do
+    while n >= v do
+      n = n - v
+      out[#out + 1] = syms[i]
+    end
+  end
+  return table.concat(out)
+end
+
+-- 金额（大写 / 小写）：自动补角分、四舍五入到分
+local function v_money(numstr, formal)
+  local neg = numstr:sub(1, 1) == "-"
+  local body = neg and numstr:sub(2) or numstr
+  local ints, fracs = body:match("^(%d+)%.?(%d*)$")
+  if not ints then return nil end
+  local n = tonumber(ints)
+  if not n or n > 99999999999999 then return nil end
+  local digits = formal and V_CN_F or V_CN_S
+  local f = fracs or ""
+  if #f > 2 then
+    local f2 = tonumber(f:sub(1, 2))
+    if tonumber(f:sub(3, 3)) >= 5 then f2 = f2 + 1 end
+    if f2 >= 100 then
+      n = n + 1
+      f2 = 0
+    end
+    f = string.format("%02d", f2)
+  else
+    f = f .. string.rep("0", 2 - #f)
+  end
+  local a, b = tonumber(f:sub(1, 1)), tonumber(f:sub(2, 2))
+  local tail
+  if a == 0 and b == 0 then
+    tail = "整"
+  elseif a == 0 then
+    tail = "零" .. digits[b + 1] .. "分"
+  elseif b == 0 then
+    tail = digits[a + 1] .. "角整"
+  else
+    tail = digits[a + 1] .. "角" .. digits[b + 1] .. "分"
+  end
+  return (neg and "负" or "") .. v_cn_int(n, formal) .. "元" .. tail
+end
+
+-- 小数中文读数：34.56 → 三十四点五六
+local function v_cn_decimal(numstr)
+  local ints, fracs = numstr:match("^%-?(%d+)%.(%d+)$")
+  if not ints then return nil end
+  local out = { v_cn_int(tonumber(ints), false), "点" }
+  for i = 1, #fracs do
+    out[#out + 1] = V_CN_S[tonumber(fracs:sub(i, i)) + 1]
+  end
+  return table.concat(out)
+end
+
+-- 浮点结果格式：整数不带 .0，小数去尾零
+local function v_fmt(x)
+  if x ~= x or x == math.huge or x == -math.huge then return nil end
+  if math.abs(x - math.floor(x)) < 1e-9 then
+    return string.format("%.0f", x)
+  end
+  local s = string.format("%.10f", x):gsub("0+$", ""):gsub("%.$", "")
+  if s == "" or s == "-0" then return "0" end
+  return s
+end
+
+-- 算式求值（递归下降）：+ - * / mod % ^ ( ) 与常用函数
+local function v_calc(expr)
+  local pos, len = 1, #expr
+  local parse_expr, parse_term, parse_unary, parse_power, parse_primary, get_args
+  local function skip()
+    while pos <= len and expr:sub(pos, pos):match("%s") do pos = pos + 1 end
+  end
+  parse_expr = function()
+    local v = assert(parse_term(), "缺少操作数")
+    while true do
+      skip()
+      local c = expr:sub(pos, pos)
+      if c == "+" or c == "-" then
+        pos = pos + 1
+        local r = assert(parse_term(), "缺少操作数")
+        v = (c == "+") and (v + r) or (v - r)
+      else
+        return v
+      end
+    end
+  end
+  parse_term = function()
+    local v = assert(parse_unary(), "缺少操作数")
+    while true do
+      skip()
+      local c = expr:sub(pos, pos)
+      local op = nil
+      if c == "*" or c == "/" or c == "%" then
+        op = c
+        pos = pos + 1
+      elseif expr:sub(pos, pos + 2):lower() == "mod"
+          and not expr:sub(pos + 3, pos + 3):match("[%a_]") then
+        op = "mod"
+        pos = pos + 3
+      end
+      if not op then return v end
+      local r = assert(parse_unary(), "缺少操作数")
+      if op == "*" then v = v * r
+      elseif op == "/" or op == "mod" or op == "%" then
+        if r == 0 then error("除数为零") end
+        v = (op == "/") and (v / r) or (v % r)
+      end
+    end
+  end
+  parse_unary = function()
+    skip()
+    local c = expr:sub(pos, pos)
+    if c == "+" or c == "-" then
+      pos = pos + 1
+      local v = assert(parse_unary(), "缺少操作数")
+      return (c == "+") and v or -v
+    end
+    return parse_power()
+  end
+  parse_power = function()
+    local v = assert(parse_primary(), "缺少操作数")
+    skip()
+    if expr:sub(pos, pos) == "^" then
+      pos = pos + 1
+      local e = assert(parse_unary(), "缺少指数")
+      return v ^ e
+    end
+    return v
+  end
+  local DEG = math.pi / 180
+  local function f_avg(a)
+    local s = 0
+    for _, v in ipairs(a) do s = s + v end
+    return s / #a
+  end
+  local function f_var(a)
+    local m = f_avg(a)
+    local s = 0
+    for _, v in ipairs(a) do s = s + (v - m) ^ 2 end
+    return s / #a
+  end
+  get_args = function()
+    local args = {}
+    skip()
+    if expr:sub(pos, pos) == ")" then return args end
+    while true do
+      args[#args + 1] = assert(parse_expr(), "缺少参数")
+      skip()
+      local c = expr:sub(pos, pos)
+      if c == "," then
+        pos = pos + 1
+      elseif c == ")" then
+        pos = pos + 1
+        break
+      else
+        error("函数参数格式错误")
+      end
+    end
+    return args
+  end
+  local FUNCS = {
+    sqrt   = function(a) assert(a[1] >= 0, "负数开方"); return math.sqrt(a[1]) end,
+    abs    = function(a) return math.abs(a[1]) end,
+    floor  = function(a) return math.floor(a[1]) end,
+    ceil   = function(a) return math.ceil(a[1]) end,
+    round  = function(a) local p = 10 ^ (a[2] or 0); return math.floor(a[1] * p + 0.5) / p end,
+    exp    = function(a) return math.exp(a[1]) end,
+    ln     = function(a) assert(a[1] > 0, "对数定义域"); return math.log(a[1]) end,
+    log    = function(a) assert(a[1] > 0, "对数定义域"); return math.log(a[1], 10) end,
+    sin    = function(a) return math.sin(a[1] * DEG) end,
+    cos    = function(a) return math.cos(a[1] * DEG) end,
+    tan    = function(a) return math.tan(a[1] * DEG) end,
+    arcsin = function(a) assert(a[1] >= -1 and a[1] <= 1, "反三角定义域"); return math.asin(a[1]) / DEG end,
+    arccos = function(a) assert(a[1] >= -1 and a[1] <= 1, "反三角定义域"); return math.acos(a[1]) / DEG end,
+    arctan = function(a) return math.atan(a[1]) / DEG end,
+    sum    = function(a) local s = 0; for _, v in ipairs(a) do s = s + v end; return s end,
+    avg    = f_avg,
+    var    = f_var,
+    stdev  = function(a) return math.sqrt(f_var(a)) end,
+    min    = function(a) local m = a[1]; for _, v in ipairs(a) do if v < m then m = v end end; return m end,
+    max    = function(a) local m = a[1]; for _, v in ipairs(a) do if v > m then m = v end end; return m end,
+  }
+  parse_primary = function()
+    skip()
+    local c = expr:sub(pos, pos)
+    if c == "(" then
+      pos = pos + 1
+      local v = assert(parse_expr(), "括号内容错误")
+      skip()
+      assert(expr:sub(pos, pos) == ")", "括号不匹配")
+      pos = pos + 1
+      return v
+    end
+    if c:match("%d") or (c == "." and expr:sub(pos + 1, pos + 1):match("%d")) then
+      local s = expr:match("%d*%.?%d+", pos)
+      assert(s, "数字格式错误")
+      pos = pos + #s
+      return tonumber(s)
+    end
+    local fname = expr:match("[a-zA-Z_]+", pos)
+    if fname then
+      local f = FUNCS[fname:lower()]
+      assert(f, "未知函数：" .. fname)
+      pos = pos + #fname
+      skip()
+      assert(expr:sub(pos, pos) == "(", "函数后缺少括号")
+      pos = pos + 1
+      local args = get_args()
+      assert(#args > 0, "函数缺少参数")
+      return f(args)
+    end
+    error("无法解析：" .. expr:sub(pos))
+  end
+  local ok, val = pcall(function()
+    local v = parse_expr()
+    skip()
+    assert(pos > len, "存在多余字符 pos=" .. tostring(pos) .. " len=" .. tostring(len) .. " expr=" .. expr)
+    return v
+  end)
+  if not ok then
+    return nil
+  end
+  return val
+end
+
+-- v1 ~ v9 符号分类（与搜狗 V 模式一致）
+local V_SYMBOLS = {
+  ["1"] = [=[， 。 、 ； ： ？ ！ … — ～ · 「 」 『 』 （ ） 《 》 〈 〉 【 】 〔 〕 ｛ ｝ ［ ］ " ' , . ; : ? ! / \ | @ # $ % ^ & * _ = + < > ~ ` ￥ £ € ¢ ° № ℅ ℉ ℃]=],
+  ["2"] = [=[① ② ③ ④ ⑤ ⑥ ⑦ ⑧ ⑨ ⑩ ⑪ ⑫ ⑬ ⑭ ⑮ ⑯ ⑰ ⑱ ⑲ ⑳ ⑴ ⑵ ⑶ ⑷ ⑸ ⑹ ⑺ ⑻ ⑼ ⑽ ⒈ ⒉ ⒊ ⒋ ⒌ ⒍ ⒎ ⒏ ⒐ ⒑ Ⅰ Ⅱ Ⅲ Ⅳ Ⅴ Ⅵ Ⅶ Ⅷ Ⅸ Ⅹ Ⅺ Ⅻ ❶ ❷ ❸ ❹ ❺ ❻ ❼ ❽ ❾ ❿ ⓪ ⓫ ⓬ ⓭ ⓮ ⓯ ⓰ ⓱ ⓲ ⓳ ⓴ 一 二 三 四 五 六 七 八 九 十]=],
+  ["3"] = [=[+ − × ÷ = ≠ ≈ ≡ ≌ ∽ ∝ ∞ √ ∫ ∑ ∏ ∂ ∈ ∉ ⊂ ⊃ ⊆ ⊇ ∪ ∩ ∅ ∧ ∨ ¬ ∀ ∃ ∠ ⊥ ∥ △ □ ○ ⊙ ° ′ ″ % ‰ ‱ ㎡ ㎥ ㎏ ㎜ ㎝ ㎞ ㎎ ㎖ ㎗ ㏄ ㏅ ㏆ ㏈ ㏉ ㏊ ㏋ ㏌ ㏎ ㏏ ㏐ ㏑ ㏒ ㏓ ㏔ ㏕ ㏖ ㏗ ¥ ￥ $ € £ ₩ ₽ ₹ ₺ ₴ ₦ ₱ ₲ ₳ ₵ ₸ ₼ ₾ ㏄ ㏅ ㏆ ± ∓ ≮ ≯ ≤ ≥ ≪ ≫ ⊕ ⊗ ⊙ ⊚ ⊛ ⊜ ⊝ ∵ ∴ ♂ ♀]=],
+  ["4"] = [=[あ い う え お か き く け こ さ し す せ そ た ち つ て と な に ぬ ね の は ひ ふ へ ほ ま み む め も や ゆ よ ら り る れ ろ わ を ん が ぎ ぐ げ ご ざ じ ず ぜ ぞ だ ぢ づ で ど ば び ぶ べ ぼ ぱ ぴ ぷ ぺ ぽ ぁ ぃ ぅ ぇ ぉ っ ゃ ゅ ょ ー]=],
+  ["5"] = [=[ア イ ウ エ オ カ キ ク ケ コ サ シ ス セ ソ タ チ ツ テ ト ナ ニ ヌ ネ ノ ハ ヒ フ ヘ ホ マ ミ ム メ モ ヤ ユ ヨ ラ リ ル レ ロ ワ ヲ ン ガ ギ グ ゲ ゴ ザ ジ ズ ゼ ゾ ダ ヂ ヅ デ ド バ ビ ブ ベ ボ パ ピ プ ペ ポ ァ ィ ゥ ェ ォ ッ ャ ュ ョ ー ヴ ヷ ヸ ヹ ヺ ・ ー ヽ ヾ]=],
+  ["6"] = [=[Α Β Γ Δ Ε Ζ Η Θ Ι Κ Λ Μ Ν Ξ Ο Π Ρ Σ Τ Υ Φ Χ Ψ Ω α β γ δ ε ζ η θ ι κ λ μ ν ξ ο π ρ σ ς τ υ φ χ ψ ω À Á Â Ã Ä Å Æ Ç È É Ê Ë Ì Í Î Ï Ð Ñ Ò Ó Ô Õ Ö Ø Ù Ú Û Ü Ý Þ ß à á â ã ä å æ ç è é ê ë ì í î ï ð ñ ò ó ô õ ö ø ù ú û ü ý þÿ]=],
+  ["7"] = [=[А Б В Г Д Е Ё Ж З И Й К Л М Н О П Р С Т У Ф Х Ц Ч Ш Щ Ъ Ы Ь Э Ю Я а б в г д е ё ж з и й к л м н о п р с т у ф х ц ч ш щ ъ ы ь э ю я Ґ ґ Є є І і Ї ї Є є]=],
+  ["8"] = [=[ā á ǎ à ē é ě è ī í ǐ ì ō ó ǒ ò ū ú ǔ ù ǖ ǘ ǚ ǜ ü ê ㄅ ㄆ ㄇ ㄈ ㄉ ㄊ ㄋ ㄌ ㄍ ㄎ ㄏ ㄐ ㄑ ㄒ ㄓ ㄔ ㄕ ㄖ ㄗ ㄘ ㄙ ㄚ ㄛ ㄜ ㄝ ㄞ ㄟ ㄠ ㄡ ㄢ ㄣ ㄤ ㄥ ㄦ ㄧ ㄨ ㄩ ˉ ˊ ˇ ˋ ˙]=],
+  ["9"] = [=[─ ━ │ ┃ ┄ ┅ ┆ ┇ ┈ ┉ ┊ ┋ ┌ ┍ ┎ ┏ ┐ ┑ ┒ ┓ └ ┕ ┖ ┗ ┘ ┙ ┚ ┛ ├ ┝ ┞ ┟ ┠ ┡ ┢ ┣ ┤ ┥ ┦ ┧ ┨ ┩ ┪ ┫ ┬ ┭ ┮ ┯ ┰ ┱ ┲ ┳ ┴ ┵ ┶ ┷ ┸ ┹ ┺ ┻ ┼ ┽ ┾ ┿ ╀ ╁ ╂ ╃ ╄ ╅ ╆ ╇ ╈ ╉ ╊ ╋ ═ ║ ╔ ╗ ╚ ╝ ╠ ╣ ╦ ╩ ╬ ▁ ▂ ▃ ▄ ▅ ▆ ▇ █ ▀ ▌ ▐ ░ ▒ ▓ ■ □ ▲ ▼ ◄ ► ◆ ◇ ● ○ ★ ☆]=],
+}
+
+local V_SYMBOL_LABEL = {
+  ["1"] = "标点", ["2"] = "序号", ["3"] = "数学单位", ["4"] = "平假名",
+  ["5"] = "片假名", ["6"] = "希腊拉丁", ["7"] = "俄文", ["8"] = "拼音注音", ["9"] = "制表符",
+}
+
+local function v_yield_symbols(yield, seg, which)
+  local s = V_SYMBOLS[which]
+  if not s then return end
+  local tag = "V模式·" .. (V_SYMBOL_LABEL[which] or "符号")
+  local seen = {}
+  for sym in s:gmatch("%S+") do
+    if not seen[sym] then
+      seen[sym] = true
+      yield(Candidate("v_mode", seg.start, seg._end, sym, tag))
+    end
+  end
+end
+
+-- 日期候选（v2012.1.1 / v2024-8-23 / v2012/1/1 / v20261226）
+local function v_date_candidates(yield, seg, body)
+  local y, m, d = body:match("^(%d+)[%.%-/](%d+)[%.%-/](%d+)$")
+  if not y then
+    y, m, d = body:match("^(%d%d%d%d)(%d%d)(%d%d)$")
+  end
+  if not y then return false end
+  local yy, mm, dd = tonumber(y), tonumber(m), tonumber(d)
+  if not yy or not mm or not dd or yy < 1 or yy > 9999 or mm < 1 or mm > 12 or dd < 1 or dd > 31 then
+    return false
+  end
+  local t = os.time({ year = yy, month = mm, day = dd, hour = 12, min = 0, sec = 0 })
+  local chk = os.date("*t", t)
+  if not chk or chk.year ~= yy or chk.month ~= mm or chk.day ~= dd then return false end
+
+  yield(Candidate("v_mode", seg.start, seg._end,
+    string.format("%d年%d月%d日", yy, mm, dd), "V模式·日期"))
+  yield(Candidate("v_mode", seg.start, seg._end,
+    cn_year(yy, 4) .. "年" .. cn_num(mm) .. "月" .. cn_num(dd) .. "日", "V模式·日期"))
+  yield(Candidate("v_mode", seg.start, seg._end,
+    string.format("%04d-%02d-%02d", yy, mm, dd), "V模式·日期"))
+  yield(Candidate("v_mode", seg.start, seg._end,
+    string.format("%04d/%02d/%02d", yy, mm, dd), "V模式·日期"))
+  yield(Candidate("v_mode", seg.start, seg._end,
+    string.format("%04d.%02d.%02d", yy, mm, dd), "V模式·日期"))
+  yield(Candidate("v_mode", seg.start, seg._end,
+    V_MONTH_EN[mm] .. " " .. dd .. ", " .. yy, "V模式·日期"))
+  yield(Candidate("v_mode", seg.start, seg._end,
+    "星期" .. WEEKDAY_CN[chk.wday], "V模式·日期"))
+
+  local today = os.time({ year = os.date("%Y"), month = os.date("%m"),
+                          day = os.date("%d"), hour = 12, min = 0, sec = 0 })
+  local diff = math.floor((t - today) / 86400)
+  if diff == 0 then
+    yield(Candidate("v_mode", seg.start, seg._end, "今天", "V模式·日期"))
+  elseif diff < 0 then
+    yield(Candidate("v_mode", seg.start, seg._end, "距今 " .. (-diff) .. " 天", "V模式·日期"))
+  else
+    yield(Candidate("v_mode", seg.start, seg._end, diff .. " 天后", "V模式·日期"))
+  end
+  return true
+end
+
+local function v_yield_number(yield, seg, body)
+  local neg = body:sub(1, 1) == "-"
+  local num = neg and body:sub(2) or body
+  local dot = num:find("%.")
+
+  -- 小数：财务大写金额优先
+  if dot then
+    local m_s = v_money(body, true)
+    local m_l = v_money(body, false)
+    local rd = v_cn_decimal(body)
+    if m_s then yield(Candidate("v_mode", seg.start, seg._end, m_s, "V模式·金额")) end
+    if m_l then yield(Candidate("v_mode", seg.start, seg._end, m_l, "V模式·金额")) end
+    if rd then yield(Candidate("v_mode", seg.start, seg._end, rd, "V模式·金额")) end
+    return
+  end
+
+  -- 8 位纯数字且是合法日期：附加日期候选
+  if #num == 8 and num:sub(1, 2) == "20" then
+    v_date_candidates(yield, seg, num)
+  end
+
+  local n = tonumber(body)
+  if not n then return end
+  yield(Candidate("v_mode", seg.start, seg._end, v_cn_int(n, false), "V模式·数字"))
+  yield(Candidate("v_mode", seg.start, seg._end, v_cn_int(n, true), "V模式·数字"))
+  yield(Candidate("v_mode", seg.start, seg._end, v_cn_digits(num, false), "V模式·数字"))
+  yield(Candidate("v_mode", seg.start, seg._end, v_cn_digits(num, true), "V模式·数字"))
+  if not neg then
+    local r = v_roman(n)
+    if r then yield(Candidate("v_mode", seg.start, seg._end, r, "V模式·罗马数字")) end
+  end
+end
+
+local function v_yield_calc(yield, seg, body)
+  local val = v_calc(body)
+  if not val then return end
+  -- 三角/对数等浮点误差接近整数时归整
+  local nearest = math.floor(val + 0.5)
+  if math.abs(val - nearest) < 1e-9 then val = nearest end
+  local r = v_fmt(val)
+  if not r then return end
+  yield(Candidate("v_mode", seg.start, seg._end, r, "V模式·计算"))
+  yield(Candidate("v_mode", seg.start, seg._end, body .. "=" .. r, "V模式·计算"))
+  if val == math.floor(val) and val >= 0 and val <= 999999999999 then
+    yield(Candidate("v_mode", seg.start, seg._end, v_cn_int(val, false), "V模式·计算"))
+    yield(Candidate("v_mode", seg.start, seg._end, v_cn_int(val, true), "V模式·计算"))
+  else
+    local money = v_money(r, true)
+    if money then yield(Candidate("v_mode", seg.start, seg._end, money, "V模式·计算")) end
+  end
+end
+
+function v_mode(input, seg)
+  if seg and seg.tag and seg.tag ~= "v_mode" then return end
+  if type(input) ~= "string" or input:sub(1, 1) ~= "v" then return end
+  local body = input:sub(2)
+  if body == "" then return end
+
+  -- v1 ~ v9：九类符号入口
+  if body:match("^[1-9]$") then
+    v_yield_symbols(yield, seg, body)
+    return
+  end
+  -- 日期格式优先于算式（v2012.1.1 / v2012-1-1 / v2012/1/1 / v20261226）
+  if v_date_candidates(yield, seg, body) then return end
+  -- 纯数字 / 小数金额
+  if body:match("^%-?%d+%.%d+$") or body:match("^%-?%d+$") then
+    v_yield_number(yield, seg, body)
+    return
+  end
+  -- 算式与函数
+  v_yield_calc(yield, seg, body)
+end
+
+-- 按键接管：V 模式下数字键要继续输入而不是选候选，运算符要进入输入串。
+-- 须排在 processors 中 selector、speller、punctuator 之前。
+local V_REPR = {
+  ["0"] = "0", ["1"] = "1", ["2"] = "2", ["3"] = "3", ["4"] = "4",
+  ["5"] = "5", ["6"] = "6", ["7"] = "7", ["8"] = "8", ["9"] = "9",
+  ["period"] = ".", ["comma"] = ",", ["plus"] = "+", ["minus"] = "-",
+  ["asterisk"] = "*", ["slash"] = "/", ["asciicircum"] = "^",
+  ["parenleft"] = "(", ["parenright"] = ")", ["percent"] = "%",
+  ["equal"] = "=", ["underscore"] = "_",
+  -- 兼容以 Shift+ 形式上报的符号键（US 键盘布局）
+  ["Shift+9"] = "(", ["Shift+0"] = ")", ["Shift+8"] = "*",
+  ["Shift+equal"] = "+", ["Shift+6"] = "^", ["Shift+5"] = "%",
+  ["Shift+minus"] = "_",
+  -- 兼容直接返回字符的键名
+  ["("] = "(", [")"] = ")", ["*"] = "*", ["+"] = "+", ["^"] = "^",
+  ["."] = ".", [","] = ",", ["-"] = "-", ["/"] = "/", ["%"] = "%", ["="] = "=",
+}
+for c = string.byte("a"), string.byte("z") do
+  V_REPR[string.char(c)] = string.char(c)
+end
+for c = string.byte("A"), string.byte("Z") do
+  V_REPR[string.char(c)] = string.char(c):lower()
+end
+
+local function v_is_active(inp)
+  return inp == "v"
+      or inp:match("^v[0-9.%+*/^(]") ~= nil
+      or inp:match("^v[a-zA-Z_]") ~= nil
+end
+
+-- librime 按键结果：kRejected=0 / kAccepted=1 / kNoop=2（返回 2 才放行给后续处理器）
+function v_mode_processor(key, env)
+  local ctx = env and env.engine and env.engine.context
+  if not ctx then return 2 end
+  local inp = ctx.input or ""
+  if not v_is_active(inp) then return 2 end
+  -- librime 修饰位：Shift=1, CapsLock=2, Ctrl=4, Alt=8, Meta=64, Release=256
+  -- 只接管普通键与 Shift 组合键，其余组合键交还系统
+  if (tonumber(key.modifier) or 0) >= 4 then return 2 end
+  local repr = key:repr()
+  local ch = V_REPR[repr]
+  if not ch and repr:match("^Shift%+") then
+    ch = V_REPR[repr:sub(7)]
+  end
+  -- Shift+数字在某些接口下只报数字本身，按 US 键盘补回符号
+  if not ch and key:shift() then
+    local sd = { ["8"] = "*", ["9"] = "(", ["0"] = ")", ["6"] = "^", ["5"] = "%" }
+    ch = sd[repr]
+  end
+  if not ch then return 2 end
+  if pcall(function() ctx:push_input(ch) end) then return 1 end
+  return 2
+end
+
+-- ============================================================
+-- 五、候选排序：最近选词 > 动态/自定义短语 > 纠错单字 > 其他
 --     并记住每个输入串上一次选中的候选，下次把它排到第 1 位
 -- ============================================================
 
@@ -356,5 +859,7 @@ end
 return {
   date_time = date_time,
   sogou_phrase = sogou_phrase,
+  v_mode = v_mode,
+  v_mode_processor = v_mode_processor,
   promote_dynamic = promote_dynamic,
 }
