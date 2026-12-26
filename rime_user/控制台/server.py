@@ -272,9 +272,9 @@ def read_settings():
     w = read_text(WEASEL_CUSTOM)
     s = read_text(SIMP_CUSTOM)
     try:
-        page_size = int(get_scalar(d, "menu/page_size") or 9)
+        page_size = int(get_scalar(d, "menu/page_size") or 10)
     except ValueError:
-        page_size = 9
+        page_size = 10
     try:
         font_point = int(float(get_scalar(w, "style/font_point") or 15))
     except ValueError:
@@ -588,8 +588,8 @@ def apply_setting(key, value):
     """返回给用户看的提示语；校验不通过抛 ValueError。"""
     if key == "page_size":
         v = int(value)
-        if not 1 <= v <= 9:
-            raise ValueError("每页候选数量应为 1~9")
+        if not 1 <= v <= 10:
+            raise ValueError("每页候选数量应为 1~10（10 项时第 10 项用 0 键选）")
         _edit(DEFAULT_CUSTOM, lambda t: set_scalar(t, "menu/page_size", v))
         return "每页候选数已设为 %d" % v
 
