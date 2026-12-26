@@ -4,7 +4,8 @@
 --   lua_translator@sogou_phrase  读取 sogou_phrase.txt，支持搜狗式 “编码,排序=#表达式”
 --   lua_translator@date_time     内置动态编码（不需要配置，开箱即用）
 --   lua_translator@v_mode        搜狗 V 模式（数字/金额/日期/算式/符号）
---   lua_processor@v_mode         V 模式按键接管（须位于 selector 之前）
+--   lua_processor@v_mode_processor  V 模式按键接管（须位于 selector 之前）
+--   lua_processor@caps_shift_helper CapsLock 大写模式下仍可用 Shift 切中英（须位于 ascii_composer 之前）
 --   lua_filter@promote_dynamic   把动态短语候选提到候选栏最前面
 --
 -- 内置动态编码：
@@ -207,7 +208,7 @@ function sogou_phrase(input, seg)
 end
 
 -- ============================================================
--- 四、搜狗 V 模式（v + 数字 / 小数金额 / 日期 / 算式函数 / v1~v9 符号）
+-- 四、搜狗 V 模式（单敲 v 弹功能菜单；v + 数字 / 小数金额 / 日期 / 算式函数 / v1~v9+v0 符号）
 --     接入方式：
 --       engine/processors 中 lua_processor@v_mode 位于 selector 之前，
 --         接管 V 模式下的数字与运算符按键，避免被选候选或标点拦截；
@@ -516,9 +517,12 @@ local V_SYMBOLS = {
   ["7"] = [=[А Б В Г Д Е Ё Ж З И Й К Л М Н О П Р С Т У Ф Х Ц Ч Ш Щ Ъ Ы Ь Э Ю Я а б в г д е ё ж з и й к л м н о п р с т у ф х ц ч ш щ ъ ы ь э ю я Ґ ґ Є є І і Ї ї Є є]=],
   ["8"] = [=[ā á ǎ à ē é ě è ī í ǐ ì ō ó ǒ ò ū ú ǔ ù ǖ ǘ ǚ ǜ ü ê ㄅ ㄆ ㄇ ㄈ ㄉ ㄊ ㄋ ㄌ ㄍ ㄎ ㄏ ㄐ ㄑ ㄒ ㄓ ㄔ ㄕ ㄖ ㄗ ㄘ ㄙ ㄚ ㄛ ㄜ ㄝ ㄞ ㄟ ㄠ ㄡ ㄢ ㄣ ㄤ ㄥ ㄦ ㄧ ㄨ ㄩ ˉ ˊ ˇ ˋ ˙]=],
   ["9"] = [=[─ ━ │ ┃ ┄ ┅ ┆ ┇ ┈ ┉ ┊ ┋ ┌ ┍ ┎ ┏ ┐ ┑ ┒ ┓ └ ┕ ┖ ┗ ┘ ┙ ┚ ┛ ├ ┝ ┞ ┟ ┠ ┡ ┢ ┣ ┤ ┥ ┦ ┧ ┨ ┩ ┪ ┫ ┬ ┭ ┮ ┯ ┰ ┱ ┲ ┳ ┴ ┵ ┶ ┷ ┸ ┹ ┺ ┻ ┼ ┽ ┾ ┿ ╀ ╁ ╂ ╃ ╄ ╅ ╆ ╇ ╈ ╉ ╊ ╋ ═ ║ ╔ ╗ ╚ ╝ ╠ ╣ ╦ ╩ ╬ ▁ ▂ ▃ ▄ ▅ ▆ ▇ █ ▀ ▌ ▐ ░ ▒ ▓ ■ □ ▲ ▼ ◄ ► ◆ ◇ ● ○ ★ ☆]=],
+  -- v0：图形符号（v 菜单第 10 项，键盘 0 键）
+  ["0"] = [=[★ ☆ ♥ ♡ ❤ ❥ ♪ ♫ ♬ ♭ ♯ ☀ ☁ ☂ ☃ ☄ ☾ ☽ ☺ ☻ ☹ ☯ ☮ ✈ ✉ ✌ ✍ ✎ ✏ ✒ ✓ ✔ ✕ ✖ ✗ ✘ ☑ ☒ ☐ ☕ ⚡ ⛄ ⚓ ⚔ ⚖ ⚙ ⚠ ♠ ♣ ♦ ♤ ♧ ♢ ✂ ✁ ✃ ✄ ✆ ✇ ✐ ✑ ✦ ✧ ✩ ✪ ✫ ✬ ✭ ✮ ✯ ✰ ❀ ✿ ❁ ❃ ❄ ❅ ❆ ❇ ❈ ❉ ❊ ❋]=],
 }
 
 local V_SYMBOL_LABEL = {
+  ["0"] = "图形符号",
   ["1"] = "标点", ["2"] = "序号", ["3"] = "数学单位", ["4"] = "平假名",
   ["5"] = "片假名", ["6"] = "希腊拉丁", ["7"] = "俄文", ["8"] = "拼音注音", ["9"] = "制表符",
 }
@@ -533,6 +537,28 @@ local function v_yield_symbols(yield, seg, which)
       seen[sym] = true
       yield(Candidate("v_mode", seg.start, seg._end, sym, tag))
     end
+  end
+end
+
+-- 单敲 v 时的功能菜单：键盘 1~9、0 共 10 项，对应 v1~v9 与 v0
+local V_MENU = {
+  { "1", "标点符号", "，。、；：？！…—·「」《》" },
+  { "2", "数字序号", "①②③ ⑴⑵⑶ Ⅰ Ⅱ Ⅲ ⒈⒉⒊" },
+  { "3", "数学单位", "+ − × ÷ √ ∞ ∠ ℃ ￥ ± ≤ ≥" },
+  { "4", "日文平假名", "あいうえお かきくけこ っゃゅょ" },
+  { "5", "日文片假名", "アイウエオ カキクケコ ッャュョ" },
+  { "6", "希腊拉丁字母", "ΑΒΓΔ αβγδ ÀÁÂÃ ÄÅÆÇ" },
+  { "7", "俄文字母", "АБВГД абвгд Ёё" },
+  { "8", "拼音注音", "ā á ǎ à ī í ǐ ì ㄅㄆㄇㄈ" },
+  { "9", "制表符框图", "─ │ ┌ ┐ └ ┘ ═ ║ ■ □ ▲ ▼ ◆" },
+  { "0", "图形符号", "★ ☆ ♥ ♡ ♪ ♫ ☀ ☁ ✔ ⚡ ⛄" },
+}
+
+local function v_yield_menu(yield, seg)
+  local tag = "V模式·菜单"
+  for _, it in ipairs(V_MENU) do
+    -- 候选显示为「1 标点符号」+ 灰色示例；直接按对应数字键继续输入即可
+    yield(Candidate("v_mode", seg.start, seg._end, it[2], it[3]))
   end
 end
 
@@ -635,10 +661,14 @@ function v_mode(input, seg)
   if seg and seg.tag and seg.tag ~= "v_mode" then return end
   if type(input) ~= "string" or input:sub(1, 1) ~= "v" then return end
   local body = input:sub(2)
-  if body == "" then return end
+  -- 只输入 v：弹出 1~9、0 十个按键的功能注释菜单
+  if body == "" then
+    v_yield_menu(yield, seg)
+    return
+  end
 
-  -- v1 ~ v9：九类符号入口
-  if body:match("^[1-9]$") then
+  -- v1 ~ v9 与 v0：十类符号入口
+  if body:match("^[0-9]$") then
     v_yield_symbols(yield, seg, body)
     return
   end
@@ -693,6 +723,10 @@ function v_mode_processor(key, env)
   -- 只接管普通键与 Shift 组合键，其余组合键交还系统
   if (tonumber(key.modifier) or 0) >= 4 then return 2 end
   local repr = key:repr()
+  -- 单敲 v 弹出功能菜单时，空格不提交菜单里的说明文字
+  if inp == "v" and repr == "space" and (tonumber(key.modifier) or 0) < 4 then
+    return 1
+  end
   local ch = V_REPR[repr]
   if not ch and repr:match("^Shift%+") then
     ch = V_REPR[repr:sub(7)]
@@ -856,10 +890,91 @@ function promote_dynamic(input, env)
   end
 end
 
+-- ============================================================
+-- 六、CapsLock 大写模式 + Shift 切换中英（搜狗风格）
+--     原生 ascii_composer 的 CapsLock 分支在大写模式下会吞掉所有按键，
+--     使 Shift 单击无法切换中英。这里把 Caps_Lock 设为 noop 禁用该分支，
+--     由本处理器接管 CapsLock 开/关时的中英切换，并在「大写模式 + 中文态」
+--     时把物理大写字母归一成小写拼音；ascii_composer 自带的 Shift 单击
+--     切换在大写模式下依然有效。
+--     配置：default.custom.yaml 的 ascii_composer/switch_key/Caps_Lock: noop
+--           luna_pinyin_simp.custom.yaml 的 engine/processors 首位
+-- ============================================================
+
+local CAPS_PREV_ASCII = nil   -- 打开大写模式前的中/英状态，关闭时恢复
+local CAPS_IS_ON = false      -- 物理 CapsLock 状态（Weasel 按键掩码推出）
+
+local function v_bit(mod, bit)
+  return math.floor(mod / bit) % 2 == 1
+end
+
+function caps_shift_helper(key, env)
+  local ctx = env and env.engine and env.engine.context
+  if not ctx then return 2 end
+  local mod = tonumber(key.modifier) or 0
+  local kc = tonumber(key.keycode) or -1
+  local RELEASE = 1073741824        -- 1 << 30
+  local SHIFT, LOCK = 1, 2
+  local CTRL, ALT, META, SUPER = 4, 8, 64, 67108864
+  local release = v_bit(mod, RELEASE)
+  local caps = v_bit(mod, LOCK)
+
+  -- 1) CapsLock 键按下：接管中/英切换
+  --    Weasel 在按下 CapsLock 时 LOCK 位是「按后状态再取反」，LOCK=0 即本次为打开
+  if kc == 0xffe5 and not release then
+    local turning_on = not caps
+    if turning_on then
+      if CAPS_PREV_ASCII == nil then
+        CAPS_PREV_ASCII = ctx:get_option("ascii_mode") and true or false
+      end
+      CAPS_IS_ON = true
+      ctx:set_option("ascii_mode", true)
+    else
+      CAPS_IS_ON = false
+      local prev = CAPS_PREV_ASCII
+      CAPS_PREV_ASCII = nil
+      ctx:set_option("ascii_mode", prev ~= nil and prev or false)
+    end
+    return 2
+  end
+
+  if release then return 2 end
+  if v_bit(mod, CTRL) or v_bit(mod, ALT) or v_bit(mod, META) or v_bit(mod, SUPER) then
+    return 2
+  end
+
+  -- 2) 会话开始时大写锁定已打开（没收到 CapsLock 事件）：首个带 LOCK 的键补做切换
+  if caps and not CAPS_IS_ON then
+    CAPS_IS_ON = true
+    CAPS_PREV_ASCII = ctx:get_option("ascii_mode") and true or false
+    ctx:set_option("ascii_mode", true)
+    return 2
+  end
+
+  -- 3) 大写模式 + 中文态（已用 Shift 切回中文）：物理大写字母按小写拼音处理
+  if caps and CAPS_IS_ON then
+    local ascii = ctx:get_option("ascii_mode") and true or false
+    if not ascii then
+      local is_upper = kc >= 65 and kc <= 90
+      local is_lower = kc >= 97 and kc <= 122
+      if is_upper and not v_bit(mod, SHIFT) then
+        if pcall(function() ctx:push_input(string.char(kc + 32)) end) then
+          return 1
+        end
+      elseif is_lower and v_bit(mod, SHIFT) then
+        -- 大写模式下按住 Shift 打字母：保持系统原样上屏，不进入拼音
+        return 0
+      end
+    end
+  end
+  return 2
+end
+
 return {
   date_time = date_time,
   sogou_phrase = sogou_phrase,
   v_mode = v_mode,
   v_mode_processor = v_mode_processor,
+  caps_shift_helper = caps_shift_helper,
   promote_dynamic = promote_dynamic,
 }
