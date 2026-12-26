@@ -36,8 +36,25 @@ patch:
     #   mg  => ng ：原方案没有，补这一条（hong → homg；对 ang/eng/ing/ong 都适用）
     - derive/([aeiou])ng$/$1mg/correction
     # ---- 5. 搜狗风格动态短语（rime.lua：jintian→日期、xianzai→时间、xingqi→星期）----
+  # ---- 6. 搜狗 V 模式：把 v 开头的整串切成独立段 ----
+  # 第 1 分支：v + 数字/运算符/括号，如 v123、v34.56、v2*3+4、v2012.1.1
+  # 第 2 分支：v + 函数名( ，如 vsqrt(4)、vavg(1,2,3)
+  'recognizer/patterns/v_mode': '^v([0-9%+*/^(][0-9a-zA-Z.%+*/^(),\-]*|[a-zA-Z_]+\([0-9a-zA-Z.%+*/^(),\-]*\)?)$'
+  # V 模式按键必须排在 selector / speller / punctuator 之前，
+  # 否则数字键会被当成选候选、运算符会被标点拦截
+  "engine/processors":
+    - ascii_composer
+    - recognizer
+    - lua_processor@v_mode_processor
+    - key_binder
+    - speller
+    - punctuator
+    - selector
+    - navigator
+    - express_editor
   "engine/translators/+":
     - lua_translator@date_time
     - lua_translator@sogou_phrase
+    - lua_translator@v_mode
   "engine/filters/+":
     - lua_filter@promote_dynamic
