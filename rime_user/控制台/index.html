@@ -459,7 +459,16 @@ function pagePhrase(){
           '每行一条：<code>短语</code> → <b>Tab</b> → <code>编码</code> → <b>Tab</b> → <code>权重</code>。例如短语「张三」、编码 <code>zs</code>、权重 <code>1000</code>（三列之间必须是 Tab，不能是空格或逗号）；编码只用小写字母；权重越大越靠前；行首 <code>#</code> 为注释，空行忽略。', 180)
       + rawEditor('sogou', '搜狗函数短语', 'sogou_phrase.txt',
           '每行一条：<code>编码,排序=内容</code>，例如 <code>ss,1=#$year年$month月$day_dd日</code>。排序越小越靠前；内容以 <code>#</code> 开头才会解析 <code>$year</code> 等时间函数，否则按固定文字输出；行首 <code>;</code> 或 <code>#</code> 为注释。已占用编码：<code>ss</code>、<code>zdydy</code>、<code>rq</code>/<code>jintian</code>、<code>sj</code>、<code>xq</code>。', 210)
-      + `<div class="sec-title">函数速查表</div><div class="card">${funcDetails()}</div>`;
+      + `<div class="sec-title">函数速查表</div><div class="card">${funcDetails()}</div>`
+      + `<div class="sec-title">搜狗 V 模式速查（中文态输入 v + 内容）</div>
+  <div class="card pad">
+    <div class="rt"><div class="t">v + 整数</div><div class="d">小写/大写中文数字、逐位读法、罗马数字（≤3999）。如 <code>v123</code> → 一百二十三 / 壹佰贰拾叁 / 一二三 / CXXIII；<code>v12</code> → 十二 / XII。</div></div>
+    <div class="rt"><div class="t">v + 小数</div><div class="d">财务大写金额优先。如 <code>v34.56</code> → 叁拾肆元伍角陆分，并附小写金额与中文读数。</div></div>
+    <div class="rt"><div class="t">v + 日期</div><div class="d"><code>v2012.1.1</code>、<code>v2024-8-23</code>、<code>v20261226</code> → 中文/阿拉伯日期、英文月份、星期与距今天数。</div></div>
+    <div class="rt"><div class="t">v + 算式与函数</div><div class="d">支持 + − * / ^ mod(%) 与括号，以及 <code>sqrt abs round floor ceil exp ln log sin cos tan arcsin arccos arctan sum avg var stdev min max</code>（三角函数按角度制）。如 <code>v2*3+4</code> → 10，<code>v2^3</code> → 8，<code>vsqrt(4)</code> → 2，<code>vavg(1,2,3)</code> → 2，<code>v10mod3</code> → 1。</div></div>
+    <div class="rt"><div class="t">v1 ~ v9 九类符号</div><div class="d"><code>v1</code> 标点 · <code>v2</code> 数字序号 · <code>v3</code> 数学单位 · <code>v4</code> 平假名 · <code>v5</code> 片假名 · <code>v6</code> 希腊拉丁 · <code>v7</code> 俄文 · <code>v8</code> 拼音注音 · <code>v9</code> 制表符；输入后翻页选字符。</div></div>
+    <div class="rt"><div class="t">怎么选候选</div><div class="d">V 模式下数字键继续作为输入，不用于选第几条；请用 ↑/↓ 加空格或鼠标点选。</div></div>
+  </div>`;
   }
   return bar + `
   <div class="sec-title">固定短语 · custom_phrase.txt</div>
@@ -658,7 +667,7 @@ function pageAbout(){
     <p>用户目录：<span class="pathline">${esc(m.user_dir)}</span><br>
        安装目录：<span class="pathline">${esc(m.install_dir)}</span></p>
     <p>功能一览：每页候选数 · 首字母简拼 · 拼音纠错 5 项 · 模糊音 3 组 · 竖排/横排 · 3 套配色 · 字号 · Shift 切换/全半角/中英标点 ·
-       固定短语增删改 · 搜狗函数短语（$year 等 25 个函数） · 符号词典浏览 · 选词记忆管理 · 一键重新部署 · 一键备份与 OneDrive 同步。</p>
+       固定短语增删改 · 搜狗函数短语（$year 等 25 个函数） · 搜狗 V 模式（数字/金额/日期/算式函数/v1~v9 符号） · 符号词典浏览 · 选词记忆管理 · 一键重新部署 · 一键备份与 OneDrive 同步。</p>
     <p><b>同步与账号备注：</b>换机备份包靠本机 OneDrive 客户端（微软账号）上传/取回，未登录同一微软账号不会同步到云端；小狼毫自带「用户资料同步」（/sync）只写入 <code>installation.yaml</code> 的 <code>sync_dir</code> 目录（当前：<span class="pathline">${esc(m.sync_dir)}</span>），不绑定账号。恢复包不是绿色软件：解压位置任意，但换新电脑需双击包内 <code>一键安装配置.bat</code> 自动安装配置（或按老办法先装小狼毫再用 <code>RESTORE.bat</code> 恢复）才生效。详见「维护与备份」页备注。</p>
     <p style="color:#8b9099;font-size:12.5px">本工具只读写本机小狼毫用户目录里的文本配置，不联网、不上传任何内容；修改记录前会自动做 .tmp 原子写入。</p>
   </div>`;
