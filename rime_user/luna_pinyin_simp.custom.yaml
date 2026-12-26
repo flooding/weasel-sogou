@@ -39,10 +39,12 @@ patch:
   # ---- 6. 搜狗 V 模式：把 v 开头的整串切成独立段 ----
   # 第 1 分支：v + 数字/运算符/括号，如 v123、v34.56、v2*3+4、v2012.1.1
   # 第 2 分支：v + 函数名( ，如 vsqrt(4)、vavg(1,2,3)
-  'recognizer/patterns/v_mode': '^v([0-9%+*/^(][0-9a-zA-Z.%+*/^(),\-]*|[a-zA-Z_]+\([0-9a-zA-Z.%+*/^(),\-]*\)?)$'
+  # 另含单独一个 v：弹出 1~9、0 十个按键的功能注释菜单（v0~v9 为十类符号）
+  'recognizer/patterns/v_mode': '^v$|^v([0-9%+*/^(][0-9a-zA-Z.%+*/^(),\-]*|[a-zA-Z_]+\([0-9a-zA-Z.%+*/^(),\-]*\)?)$'
   # V 模式按键必须排在 selector / speller / punctuator 之前，
   # 否则数字键会被当成选候选、运算符会被标点拦截
   "engine/processors":
+    - lua_processor@caps_shift_helper
     - ascii_composer
     - recognizer
     - lua_processor@v_mode_processor
