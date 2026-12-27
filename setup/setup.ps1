@@ -4,7 +4,7 @@
   ------------------------------------------------------------------
   作用：在一台新电脑上双击「一键安装配置.bat」后自动完成：
     1. 检测是否已装小狼毫（注册表 / 常见目录）；
-    2. 未安装则静默安装包内附带的 Weasel 0.18.0 安装器，并注册简体中文输入法；
+    2. 未安装则静默安装包内附带的 Weasel 0.18.0.2 安装器（内置 librime 1.19.0），并注册简体中文输入法；
     3. 把 rime_user 里的配置、搜狗词库、符号、短语、选词记忆、控制台及自带运行环境
        复制到用户目录（默认 %APPDATA%\Rime，普通权限可写）；
     4. 按实际目录修正候选窗齿轮脚本路径；
@@ -33,7 +33,7 @@ $ProgressPreference = "SilentlyContinue"
 
 $Script:Root        = Split-Path -Parent $PSScriptRoot
 $Script:SrcRime     = Join-Path $Script:Root "rime_user"
-$Script:Installer   = Join-Path $Script:Root "installer\weasel-0.18.0.0-installer.exe"
+$Script:Installer   = Join-Path $Script:Root "installer\weasel-0.18.0.2.3c7b5a5-installer.exe"
 $Script:LogFile     = Join-Path ([IO.Path]::GetTempPath()) "weasel-sogou-setup.log"
 $Script:TxtLog      = $null
 $Script:LblStatus   = $null
@@ -515,7 +515,7 @@ function Start-Gui {
   $head.Controls.Add($t1)
 
   $t2 = New-Object System.Windows.Forms.Label
-  $t2.Text = "Weasel 0.18.0 搜狗风格改版 —— 换电脑一次装好：输入法 + 词库 + 控制台 + 候选窗齿轮"
+  $t2.Text = "Weasel 0.18.0.2 / Rime 1.19.0 搜狗风格改版 —— 换电脑一次装好：输入法 + 词库 + 控制台 + 候选窗齿轮"
   $t2.ForeColor = [System.Drawing.Color]::FromArgb(184, 196, 217)
   $t2.AutoSize = $true
   $t2.Location = New-Object System.Drawing.Point(30, 52)

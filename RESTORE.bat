@@ -2,7 +2,7 @@
 setlocal EnableExtensions
 rem ============================================================
 rem  Weasel / Rime personal config restore script
-rem  1) Install Weasel first (installer\weasel-0.18.0.0-installer.exe)
+rem  1) Install Weasel first (installer\weasel-0.18.0.2.3c7b5a5-installer.exe)
 rem  2) Run this file: it copies rime_user to the Rime user dir
 rem     and runs WeaselDeployer /deploy
 rem ============================================================

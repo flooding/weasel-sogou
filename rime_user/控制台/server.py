@@ -442,7 +442,7 @@ def read_state():
             "sogou_phrases": len(sogou),
         },
         "meta": {
-            "version": "Weasel 0.18.0 / librime 1.18.0",
+            "version": "Weasel 0.18.0.2 / librime 1.19.0",
             "user_dir": USER_DIR, "install_dir": INSTALL_DIR, "console_dir": CONSOLE_DIR,
             "backup": bk,
             "onedrive_root": odir,
