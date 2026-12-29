@@ -561,21 +561,58 @@ local function v_yield_menu(yield, seg)
   end
   -- 第 2 页：快捷功能（Page_Down / = / . 翻到下一页，Page_Up / - / , 回上一页）
   yield(Candidate("v_mode", seg.start, seg._end, "打开控制台", "打开小狼毫控制台（设置/说明/维护）"))
-  for i = 1, 9 do
-    -- uniquifier 会过滤同文候选：末尾加零宽空格让 9 个「待用」各自占位，显示仍是「待用」
+  yield(Candidate("v_mode", seg.start, seg._end, "方案选择", "按 2 打开输入方案选单（原 F4）"))
+  for i = 1, 8 do
+    -- uniquifier 会过滤同文候选：末尾加零宽空格让 8 个「待用」各自占位，显示仍是「待用」
     yield(Candidate("v_mode", seg.start, seg._end,
       "待用" .. string.rep("\u{200B}", i), "预留快捷功能"))
   end
 end
 
--- 打开小狼毫控制台：调用用户目录下 ASCII 文件名的启动脚本（避免 Lua 源串 UTF-8 与系统 GBK 路径混用）
+-- 打开小狼毫控制台
+-- 【重要】绝不能在输入法线程（WeaselServer）里调用 os.execute / io.popen：
+--   2026-12-26 实测 os.execute 在 WeaselServer 的 Lua 环境中会无限阻塞，
+--   把输入法服务卡死，所有调用输入法的程序都会跟着无响应（表现为整机死机）。
+-- 现在改为「触发文件」：这里只写一个空标记文件（纯文件 IO，毫秒级返回），
+--   由常驻后台的 AutoHotkey 脚本（控制台\小狼毫齿轮.ahk，WatchVConsole 定时器）
+--   检测到后删除标记并启动控制台。
+local V_OPEN_LAST = 0
+
 local function v_open_console(ctx)
-  local ok = pcall(function()
-    local bat = (get_user_dir() .. "/open_console.bat"):gsub("/", "\\")
-    os.execute('start "" "' .. bat .. '"')
-  end)
+  local now = os.time()
+  -- 2 秒内只允许触发一次，避免按键重复反复写文件
+  if now - V_OPEN_LAST >= 2 then
+    V_OPEN_LAST = now
+    pcall(function()
+      -- 先写临时文件再改名，保证 AHK 看到触发文件时内容/时间戳已完整落盘，避免读取竞态
+      -- 2026-12-27：改写到 词库/state 子目录。删除/改名/新建文件会改变所在目录的
+      -- 修改时间，若直接落在词库根目录，小狼毫下次启动会误判「有改动」而重新部署。
+      local dir = get_user_dir() .. "/state"
+      local tmp = dir .. "/v_open_console.trigger.tmp"
+      local dst = dir .. "/v_open_console.trigger"
+      local f = io.open(tmp, "w")
+      if f then
+        f:write(tostring(now))
+        f:close()
+        os.remove(dst)
+        if not os.rename(tmp, dst) then os.remove(tmp) end
+      end
+    end)
+  end
   if ctx then pcall(function() ctx:clear() end) end
-  return ok
+end
+
+-- 打开原生方案选单：清空当前输入后，向引擎注入 Control+grave（grave=0x60，Ctrl 修饰位=4）
+local V_SWITCHER_LAST = 0
+local function v_open_switcher(ctx, env)
+  if ctx then pcall(function() ctx:clear() end) end
+  local now = os.time()
+  if now - V_SWITCHER_LAST < 2 then return end
+  V_SWITCHER_LAST = now
+  if env and env.engine then
+    local ok = pcall(function() env.engine:process_key(0x60, 4) end)
+    if not ok then pcall(function() env.engine:process_key(0x60, 0x0001) end) end
+  end
 end
 
 -- 日期候选（v2012.1.1 / v2024-8-23 / v2012/1/1 / v20261226）
@@ -740,12 +777,18 @@ function v_mode_processor(key, env)
   if (tonumber(key.modifier) or 0) >= 4 then return 2 end
   local repr = key:repr()
   -- 单敲 v 弹出功能菜单时：分页键交还原生 key_binder / pager；
-  -- 第 2 页按 1 打开控制台，2~0 待用仅吞键；空格/回车不提交菜单里的说明文字
+  -- 回车直接上屏字母 v（修复按 v 再回车被吞、无法输入字母 v 的问题）；
+  -- 第 2 页按 1 打开控制台、按 2 打开方案选单；空格不提交菜单说明文字。
   if inp == "v" then
+    if repr == "Return" or repr == "KP_Enter" then
+      env.engine:commit_text("v")
+      ctx:clear()
+      return 1
+    end
     local sel = nil
     pcall(function() sel = ctx:get_selected_candidate() end)
     local ctext = (sel and sel.text) or ""
-    local on_page2 = (ctext == "打开控制台") or (ctext:sub(1, 6) == "待用")
+    local on_page2 = (ctext == "打开控制台") or (ctext == "方案选择") or (ctext:sub(1, 6) == "待用")
     if repr == "Prior" or repr == "Next" or repr == "Page_Up" or repr == "Page_Down"
         or repr == "equal" or repr == "minus" or repr == "period"
         or (repr == "comma" and on_page2) then
@@ -757,14 +800,22 @@ function v_mode_processor(key, env)
         v_open_console(ctx)
         return 1
       end
-      if ctext == "打开控制台" and (repr == "space" or repr == "Return") then
+      if repr == "2" then
+        v_open_switcher(ctx, env)
+        return 1
+      end
+      if ctext == "打开控制台" and repr == "space" then
         v_open_console(ctx)
         return 1
       end
-      if V_REPR[repr] or repr == "space" or repr == "Return" or repr == "KP_Enter" then
+      if ctext == "方案选择" and repr == "space" then
+        v_open_switcher(ctx, env)
         return 1
       end
-    elseif repr == "space" or repr == "Return" or repr == "KP_Enter" then
+      if V_REPR[repr] or repr == "space" then
+        return 1
+      end
+    elseif repr == "space" then
       return 1
     end
   end
@@ -812,8 +863,10 @@ end
 
 local function save_last_pick()
   local path = get_user_dir() .. "/last_pick.txt"
-  local tmp = path .. ".tmp"
-  local f = io.open(tmp, "w")
+  -- 2026-12-27：直接覆盖写已存在的文件（不再先写 .tmp 再删除/改名）。
+  -- 新建/删除/改名文件会改变词库根目录的修改时间，小狼毫下次启动会误判
+  -- 为「文件有改动」而重新部署（每次开机自动部署的根因）。
+  local f = io.open(path, "w")
   if not f then return end
   f:write("# 小狼毫 最近选词记忆（自动生成）：每行 输入串<Tab>上次选中的候选文字\n")
   f:write("# 删除本文件即可清空记忆；想重置某个输入，删掉对应那行即可\n")
@@ -824,8 +877,6 @@ local function save_last_pick()
     f:write(k .. "\t" .. last_pick[k] .. "\n")
   end
   f:close()
-  os.remove(path)
-  os.rename(tmp, path)
 end
 
 -- 监听“上屏”事件：记录某个输入串最后上屏的候选文字
@@ -844,7 +895,10 @@ local function connect_commit(eng, ctx)
       if not inp or inp == "" then
         pcall(function() inp = target.input end)
       end
-      if text and text ~= "" and inp and inp ~= "" and inp ~= text and inp:match("^[a-z]+$") then
+      -- V 模式（单敲 v 的菜单、v1~v0 符号表）的顺序是固定界面，不参与选词记忆：
+      -- 否则记下「v → 打开控制台」后，会把第 1 项顶到最前、把原第 1 项挤到第 2 页。
+      if text and text ~= "" and inp and inp ~= "" and inp ~= text
+          and inp:match("^[a-z]+$") and not v_is_active(inp) then
         load_last_pick()
         if last_pick[inp] ~= text then
           last_pick[inp] = text
@@ -891,8 +945,9 @@ function promote_dynamic(input, env)
   local typo = is_typo_input(raw)
 
   -- 上一次为这个输入选中的候选文字（若有），本次强制排第 1
+  -- V 模式菜单/符号表顺序固定，不受选词记忆影响
   local picked_text = nil
-  if raw ~= "" then
+  if raw ~= "" and not v_is_active(raw) then
     load_last_pick()
     picked_text = last_pick[raw]
   end

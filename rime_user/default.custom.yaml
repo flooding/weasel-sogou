@@ -1,5 +1,8 @@
 patch:
   "menu/page_size": 10               # 竖排每页候选数量：10 项（V 模式菜单 1~9、0 共 10 项需同页显示）
+  "switcher/hotkeys":                # 方案选单：移除 F4；保留 Ctrl+`（V 菜单内「方案选择」也内部模拟此键弹出）
+    - Control+grave
+    - Control+Shift+grave
   schema_list:                       # 排除安装包缺失的 quick5，避免部署报错
     - schema: luna_pinyin_simp       # 简体拼音（默认）
     - schema: luna_pinyin
@@ -20,6 +23,37 @@ patch:
       Control_R: noop
       Eisu_toggle: clear
   # 搜狗快捷键：Shift+空格 全/半角；Ctrl+. 中文/英文标点
+  # 小键盘回车：与主回车一致，直接把拼音原样上屏（不选候选）
+  # Shift/回车、Ctrl/回车：Rime 默认按音节上屏会插入空格（ni hao），改为等同普通回车（nihao）
   "key_binder/bindings/+":
     - { when: always, accept: Shift+space, toggle: full_shape }
     - { when: always, accept: Control+period, toggle: ascii_punct }
+    - { when: composing, accept: KP_Enter, send: Return }
+    - { when: composing, accept: Shift+KP_Enter, send: Return }
+    - { when: composing, accept: Control+KP_Enter, send: Return }
+    - { when: composing, accept: Shift+Return, send: Return }
+    - { when: composing, accept: Control+Return, send: Return }
+
+  # ---- CapsLock 大写模式兼容（2026-12-27）----
+  # Weasel 在 CapsLock 开着时会用 LOCK 修饰位标记每一个按键，而 librime 的
+  # 编辑器 / 选择器 / 翻页绑定只认「不带修饰位」的按键，于是在「大写模式 +
+  # 中文态」（CapsLock 开着、再用 Shift 切回中文打字）时：空格、回车、退格、
+  # Esc、方向键、翻页键统统失配，按键被透传给应用程序 —— 表现为候选窗还挂着、
+  # 空格和回车不上屏，而鼠标点候选文字能上屏。
+  # 这里把这些「Lock+按键」重新注入成不带 Lock 的同一个按键，恢复原生绑定。
+    - { when: composing, accept: "Lock+space", send: space }
+    - { when: composing, accept: "Lock+Return", send: Return }
+    - { when: composing, accept: "Lock+KP_Enter", send: Return }
+    - { when: composing, accept: "Lock+BackSpace", send: BackSpace }
+    - { when: composing, accept: "Lock+Escape", send: Escape }
+    - { when: composing, accept: "Lock+Left", send: Left }
+    - { when: composing, accept: "Lock+Right", send: Right }
+    - { when: composing, accept: "Lock+Up", send: Up }
+    - { when: composing, accept: "Lock+Down", send: Down }
+    - { when: composing, accept: "Lock+Tab", send: Tab }
+    - { when: has_menu, accept: "Lock+Page_Up", send: Page_Up }
+    - { when: has_menu, accept: "Lock+Page_Down", send: Page_Down }
+    - { when: has_menu, accept: "Lock+minus", send: Page_Up }
+    - { when: has_menu, accept: "Lock+equal", send: Page_Down }
+    - { when: paging, accept: "Lock+comma", send: Page_Up }
+    - { when: has_menu, accept: "Lock+period", send: Page_Down }

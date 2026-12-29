@@ -2,6 +2,7 @@
 # 注意：顺序很重要——模糊音规则必须排在 abbrev（简拼）之前，
 #       否则 abbrev 之后追加的 derive 会让简拼失效、导致单字母输入没有候选。
 patch:
+  "schema/dependencies": [english]   # 编译 english.dict.yaml -> english.table.bin（次翻译器用）
   "translator/dictionary": luna_pinyin.extended
   "speller/algebra":
     # ---- 1. 模糊音（与搜狗已开启的 8 组一致）----
@@ -58,5 +59,15 @@ patch:
     - lua_translator@date_time
     - lua_translator@sogou_phrase
     - lua_translator@v_mode
+    - table_translator@english
+  # 中英混输：中文状态下直接敲英文单词即出候选（如 hello / SolidWorks）
+  # 关闭自动补全，避免短拼音输入被英文前缀词污染；仅完整匹配英文单词时出候选
+  english:
+    dictionary: english
+    tag: abc
+    enable_sentence: false
+    enable_completion: false
+    enable_user_dict: false
+    initial_quality: 1.0
   "engine/filters/+":
     - lua_filter@promote_dynamic
