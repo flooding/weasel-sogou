@@ -72,7 +72,10 @@ patch:
     tag: abc
     enable_sentence: false
     enable_completion: false
-    enable_user_dict: false
+    # 对齐搜狗「用户词库按内容分中文/英文/网址邮箱三类」：英文也开启学词，
+    # 选过的英文词进入 english.userdb，与 url_email_user.txt、luna_pinyin.userdb
+    # 一起由控制台「一键恢复初始状态」统一清理。
+    enable_user_dict: true
     initial_quality: 1.0
   "engine/filters/+":
     - lua_filter@promote_dynamic

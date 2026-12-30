@@ -1,4 +1,4 @@
-# 小狼毫-搜狗版 v1.0.3（Weasel · 搜狗风格改版）
+# 小狼毫-搜狗版 v1.0.4（Weasel · 搜狗风格改版）
 
 把 [小狼毫（Weasel）0.18.0.2 / Rime 1.19.0](https://github.com/rime/weasel) 调校成接近搜狗拼音使用习惯的一整套配置、词库、Lua 脚本与图形控制台，可直接使用或作为换机恢复包。
 
@@ -54,6 +54,7 @@
   - `url_email_static.txt`：**静态初始状态**，随包分发、换机即有内容（约 38 条，来源为本包已有网址、用户《常用邮箱网址与英文原文清单》20 家官方网址、搜狗官方帮助《网址输入模式》示例），可自由增删。
   - `url_email_user.txt`：**自动学习**，完整上屏的网址/邮箱自动记住（最多 200 条，静态库已有的不重复学），可手动清空。
 - **网址输入模式（对齐搜狗帮助）**：librime 内建 recognizer 已覆盖 `www.` / `http:` / `ftp:` / `mailto:` / `file:` 与 `@` 邮箱；`url_email_mode_processor` 补齐「非 `www.` 开头的裸域名」——当输入串是词库中某条网址的前缀时，按 `.` 转临时英文态，可直接输入 `abc.example.com`。挂在 `engine/processors` 第一位（`ascii_composer` 会吞掉 ascii 态下的后续按键），且只在词库前缀命中时触发，因此 `nihao` 后按 `.` 仍正常出中文句号。
+- **v1.0.4 按官方帮助补齐（12-30 22:35）**：`default.custom.yaml` 整条覆盖 `recognizer/patterns/url`，补上官方《网址输入模式》列举而内建缺失的 `telnet:` 前缀；`english/enable_user_dict: true` 对齐官方「用户词库按内容分中文/英文/网址邮箱三类」；控制台「词库与符号」页新增**一键恢复初始状态**（对齐官方「同时清空中文、英文和网址邮箱词库，都恢复到初始状态」）——同时清 `url_email_user.txt`、`last_pick.txt`、`luna_pinyin.userdb`、`english.userdb`，旧数据先整体备份、userdb 只重命名保留可回滚，静态初始词库与配置/短语不受影响，随后自动部署并重启服务。
 - 改动 `rime.lua`、任一 YAML 或词库文件后，须重新部署并重启小狼毫服务。
 
 ### 六、选词记忆："选过就第一"

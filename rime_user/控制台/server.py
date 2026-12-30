@@ -139,7 +139,7 @@ RIME_FILES = [
     "custom_phrase.txt", "sogou_phrase.txt", "last_pick.txt", "rime.lua",
     "编辑自定义短语.bat", "启动小狼毫控制台.bat",
 ]
-RIME_DIRS = ["luna_pinyin.userdb", "控制台"]
+RIME_DIRS = ["luna_pinyin.userdb", "english.userdb", "控制台"]
 CONSOLE_SKIP = {".edge-profile", "__pycache__"}
 
 # ---------------------------------------------------------------- 基础读写
@@ -825,6 +825,74 @@ def lastpick_op(action, data):
     raise ValueError("未知操作")
 
 
+# ---------------------------------------------------------------- 一键恢复初始状态
+# 对齐搜狗【属性设置-拼音】→ 基础词库 →「一键恢复初始状态」：
+# 官方说明为「将同时清空用户的中文、英文和网址邮箱词库，都恢复到初始状态」。
+# 本机对应关系：中文=luna_pinyin.userdb + last_pick.txt（选词记忆），
+#              英文=english.userdb（enable_user_dict 开启后生成），
+#              网址邮箱=url_email_user.txt。静态初始词库 url_email_static.txt 不动。
+
+RESTORE_UE_HEADER = "# 网址邮箱词库（自动学习；一行一条完整网址/邮箱，可手动清空恢复初始状态）\n"
+RESTORE_LP_HEADER = "# 小狼毫 最近选词记忆（自动生成）：每行 输入串<Tab>上次选中的候选文字\n"
+
+
+def _restore_backup_dir():
+    # 本机沿用 H 盘临时区（禁止写 C 盘）；其它电脑退到用户目录\备份
+    base = r"H:\WorkBuddyData\Temp"
+    if not os.path.isdir(base):
+        base = os.path.join(USER_DIR, "备份")
+    d = os.path.join(base, "weasel-restore-" + time.strftime("%Y%m%d-%H%M%S"))
+    os.makedirs(d, exist_ok=True)
+    return d
+
+
+def restore_initial_state():
+    """清空三类用户词库并回到随包分发的初始状态；旧数据先备份、userdb 只重命名可回滚。"""
+    import shutil
+    ts = time.strftime("%Y%m%d-%H%M%S")
+    bk = _restore_backup_dir()
+    ue = os.path.join(USER_DIR, "url_email_user.txt")
+    for p in (ue, LAST_PICK):
+        if os.path.exists(p):
+            shutil.copy2(p, os.path.join(bk, os.path.basename(p)))
+    dbs = []
+    for name in ("luna_pinyin.userdb", "english.userdb"):
+        p = os.path.join(USER_DIR, name)
+        if os.path.isdir(p):
+            dbs.append((name, p))
+            shutil.copytree(p, os.path.join(bk, name))
+    # 停服务释放 userdb 句柄；do_deploy() 内部还会再停一次并负责重启
+    subprocess.run([TASKKILL, "/IM", "WeaselServer.exe", "/F"], timeout=20,
+                   capture_output=True, creationflags=CREATE_NO_WINDOW)
+    time.sleep(0.9)
+    # 文件型词库：只留注释头
+    write_text(ue, RESTORE_UE_HEADER)
+    if os.path.exists(LAST_PICK):
+        lines = read_text(LAST_PICK).split("\n")
+        comment = [ln for ln in lines if ln.strip().startswith("#")] or [RESTORE_LP_HEADER.rstrip("\n")]
+        write_text(LAST_PICK, "\n".join(comment) + "\n")
+    # 用户词典：重命名为 .bak-<时间戳> 保留可回滚，Rime 重启后自动新建空库
+    moved = []
+    for name, p in dbs:
+        try:
+            os.rename(p, p + ".bak-" + ts)
+            moved.append(name)
+        except OSError:
+            # 句柄未释放时退化为清空目录内容，保留目录结构
+            for fn in os.listdir(p):
+                try:
+                    os.remove(os.path.join(p, fn))
+                except OSError:
+                    pass
+            moved.append(name + "(内容清空)")
+    res = do_deploy()
+    tail = "服务已重启" if is_server_running() else "服务未检测到，请手动重启"
+    return ("已恢复初始状态：网址邮箱学习库、选词记忆、中文/英文用户词典均已重置（%s）；"
+            "旧数据备份在 %s；部署%s；%s" %
+            ("、".join(moved) if moved else "无用户词典需清理", bk,
+             "成功" if res.get("ok") else "未确认", tail))
+
+
 # ---------------------------------------------------------------- 备份
 
 def do_backup():
@@ -1080,6 +1148,9 @@ class Handler(BaseHTTPRequestHandler):
             elif path == "/api/lastpick":
                 msg = lastpick_op(data.get("action"), data)
                 request_deploy()
+                self._json({"ok": True, "message": msg, "state": read_state()})
+            elif path == "/api/restore":
+                msg = restore_initial_state()
                 self._json({"ok": True, "message": msg, "state": read_state()})
             elif path == "/api/backup":
                 res = do_backup()

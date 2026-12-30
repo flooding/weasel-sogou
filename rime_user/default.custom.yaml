@@ -11,6 +11,13 @@ patch:
     - schema: cangjie5
     - schema: stroke
 
+  # ---- 搜狗「网址输入模式」前缀补全（2026-12-30，按官方帮助规则补 telnet:）----
+  # 内建 build/default.yaml 的 url 规则为：
+  #   "^(www[.]|https?:|ftp[.:]|mailto:|file:).*$|^[a-z]+[.].+$"
+  # 官方帮助《网址输入模式》列举 www. http: ftp: telnet: mailto: 等开头，
+  # 内建缺 telnet:，这里整条覆盖补齐（第二分支保留裸域名）。
+  "recognizer/patterns/url": "^(www[.]|https?:|ftp[.:]|telnet:|mailto:|file:).*$|^[a-z]+[.].+$"
+
   # ---- 搜狗风格按键 ----
   # 单击 Shift 切换中/英文；Shift+字母 打大写不受影响
   ascii_composer:

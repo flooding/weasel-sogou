@@ -535,7 +535,14 @@ function pageDict(){
     <div style="max-height:430px;overflow-y:auto"><table class="tbl"><thead><tr><th style="width:70px">符号</th><th>拼音</th><th style="width:80px">权重</th></tr></thead>
       <tbody id="symBody">${symRows('')}</tbody></table></div>
   </div>
-  <div class="formhint" style="padding:8px 4px">词库文件：<span class="pathline">${esc(S.meta.user_dir)}\\sogou_user.dict.yaml（9.6 万条，来自你的搜狗用户词库）</span></div>`;
+  <div class="formhint" style="padding:8px 4px">词库文件：<span class="pathline">${esc(S.meta.user_dir)}\\sogou_user.dict.yaml（9.6 万条，来自你的搜狗用户词库）</span></div>
+  <div class="card pad" style="margin-top:10px">
+    <div class="row">
+      <div class="rt"><div class="t">一键恢复初始状态（对齐搜狗）</div>
+        <div class="d">同时清空：网址邮箱学习库 <code>url_email_user.txt</code>、选词记忆 <code>last_pick.txt</code>、中文用户词典 <code>luna_pinyin.userdb</code>、英文用户词典 <code>english.userdb</code>。静态初始词库 <code>url_email_static.txt</code>、编码映射、自定义短语与各项配置<b>不受影响</b>。旧数据先整体备份，用户词典只重命名保留可回滚，随后自动重新部署并重启服务。</div></div>
+      <div style="flex:0 0 auto"><button class="btn danger" id="btnRestore">一键恢复初始状态</button></div>
+    </div>
+  </div>`;
 }
 
 function pageMemory(){
@@ -868,6 +875,13 @@ document.addEventListener('click', async (e)=>{
     if(confirm('清空全部选词记忆？之后所有输入的候选都恢复默认排序。')){
       try{ const j = await api('/api/lastpick', {action:'clear'}); S = j.state; render(true); toast(j.message); }
       catch(err){ toast('清空失败：'+err.message, true); }
+    }
+    return;
+  }
+  if(e.target.closest('#btnRestore')){
+    if(confirm('一键恢复初始状态？将清空网址邮箱学习库、选词记忆、中文/英文用户词典（旧数据会先备份，用户词典只重命名可回滚）；静态词库与配置不受影响。')){
+      try{ const j = await api('/api/restore', {}); if(j.state) S = j.state; render(true); toast(j.message || '已恢复初始状态'); }
+      catch(err){ toast('恢复失败：'+err.message, true); refresh(); }
     }
     return;
   }
