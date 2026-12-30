@@ -1,4 +1,4 @@
-﻿小狼毫-搜狗版 v1.0.2（Weasel 0.18.0.2 / Rime 1.19.0）个人配置与词库备份
+﻿小狼毫-搜狗版 v1.0.3（Weasel 0.18.0.2 / Rime 1.19.0）个人配置与词库备份
 ============================================================
 备份日期：2026-12-30（同步版；仓库与发布包一致）
 适用系统：Windows 10 / 11
@@ -20,6 +20,8 @@
                                   另含搜狗 V 模式（单敲 v 弹两页功能菜单：第 1 页 1~9、0 进 v1~v9/v0 符号，
                                   第 2 页 1 打开控制台、2 方案选择、3~0 待用、回车上屏 v；v + 数字/金额/日期/算式函数；v0~v9 十类符号）、
                                   网址/邮箱自动补全（auto_url_email / auto_url_email_processor）、
+                                  网址邮箱词库静态初始 + 自动学习、搜狗「网址输入模式」裸域名补全
+                                  （url_email_mode_processor，挂在 processors 第一位）、
                                   CapsLock 大写模式下 Shift 切中英（caps_shift_helper）
    - last_pick.txt                最近选词记忆（自动生成，每行：输入串<Tab>上次选中的候选文字；删除即清空；
                                   12-30 起拒绝记录网址/邮箱候选，避免污染记忆）
@@ -31,6 +33,10 @@
    - sogou_phrase.txt             搜狗 PhraseEdit 风格自定义短语 + 函数表（编码,排序=#表达式，支持 $year/$month/$day_dd 等）
    - luna_pinyin.userdb\          你的个人学习记录（最近使用/选词频率）
    - url_email.txt                网址/邮箱自动补全词库（纯字面量：编码,序号=文本；编码只用小写 a~z，首位禁 #）
+   - url_email_static.txt         网址邮箱词库·静态初始状态（一行一条完整网址，随包分发、换机即有内容；
+                                  行首 ; 或 # 为注释，可自由增删；约 38 条常见大站与 20 家邮箱官方网址）
+   - url_email_user.txt           网址邮箱词库·自动学习（运行时写入，每行一条完整网址/邮箱，最多 200 条；
+                                  静态库已有的不重复学；可手动清空）
    - english.dict.yaml / english.schema.yaml  中英混输英文词典承载方案（luna_pinyin_simp 的 dependencies）
    - sogou_standard.dict.yaml / shouxin_extra.dict.yaml  luna_pinyin.extended 引用的扩充主词典
 2. installer\weasel-0.18.0.2.3c7b5a5-installer.exe   小狼毫 0.18.0 官方安装程序
@@ -40,7 +46,7 @@
 
 二、新电脑上怎么用（一键安装，推荐）
 ------------------------------------------------------------
-第 1 步：到 GitHub 仓库 flooding/weasel-sogou 的 Releases 下载 v1.0.2 的
+第 1 步：到 GitHub 仓库 flooding/weasel-sogou 的 Releases 下载 v1.0.3 的
         weasel_rime_backup_20261230.zip，把整个压缩包解压到一个普通文件夹
         （任意盘、桌面都行；不要只把 bat 拖出来）。
 第 2 步：双击「一键安装配置.bat」。在用户账户控制提示里点「是」（安装输入法需要管理员权限）。
@@ -126,6 +132,23 @@
         编码分配须与 custom_phrase.txt（Tab 三列）、sogou_phrase.txt（编码,排序=内容）、rime.lua 动态编码查重。
         已预置 33 个编码 / 55 条，含 20 家邮箱登录网址与可推导的 @域后缀（不带 https:// 协议头）；
         rime_user\custom_phrase.txt 另附「十、邮箱界面高频英文」17 条（Inbox/Drafts/Compose/Attachment 等）。
+
+【网址邮箱词库 + 网址输入模式（12-30 补齐，对齐搜狗「基础词库→网址邮箱词库 / 网址输入模式」）】
+        1) 前缀补全：直接敲网址开头就出完整串，不用记编码。
+           如 www.b → www.baidu.com / www.bilibili.com、mail.q → mail.qq.com、git → github.com、
+           out → outlook.live.com / outlook.office.com、ftp → ftp://sogou.com。
+           两套词库合并去重，候选注释「网址补全」=静态库、「网址邮箱」=自动学习库。
+        2) 静态初始状态：rime_user\url_email_static.txt，一行一条完整网址，随包分发、换机即有内容；
+           来源为本包已有网址、用户《常用邮箱网址与英文原文清单》20 家官方网址、搜狗官方帮助
+           《网址输入模式》示例（www.sogou.com / ftp://sogou.com）。行首 ; 或 # 为注释，可自由增删。
+        3) 自动学习：rime_user\url_email_user.txt，完整上屏的网址/邮箱自动记住（最多 200 条），
+           下次敲前缀即可补全；静态库已有的不重复学；可手动清空该文件恢复初始状态。
+        4) 网址输入模式：librime 内建 recognizer 已覆盖 www. / http: / ftp: / mailto: / file: 与 @ 邮箱；
+           rime.lua 的 url_email_mode_processor 补齐「非 www. 开头的裸域名」——
+           当输入串是词库中某条网址的前缀时，按 . 转临时英文态，可直接输入 abc.example.com。
+           该 processor 挂在 engine/processors 第一位（ascii_composer 会吞掉 ascii 态下的后续按键），
+           且只在词库前缀命中时触发，所以打拼音 nihao 再按 . 仍正常出中文句号。
+        5) 改完 rime.lua、任一 YAML 或上述两个词库文件后，需重新部署并重启小狼毫服务。
 
 【搜狗 V 模式】中文输入状态下直接输入 v + 内容即可（v 在拼音里只作 ü，不会影响正常打字）：
         单敲 v       弹出两页功能菜单（每页 10 项，按键 1~9、0），每项是功能名 + 灰色注释：

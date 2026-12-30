@@ -248,14 +248,95 @@ local function load_url_email_map()
   return map
 end
 
+-- ---------- 3·补2、网址邮箱词库（静态初始状态 + 自动学习）----------
+-- 静态：<用户数据目录>/url_email_static.txt，随备份包分发，可手动增删；
+-- 动态：<用户数据目录>/url_email_user.txt，完整上屏的网址/邮箱自动记住，可手动清空。
+-- translator 以「输入串为前缀」给出补全候选（静态在前、动态在后，去重）。
+local url_email_static = nil
+
+local function load_url_email_static()
+  local list = {}
+  local f = io.open(get_user_dir() .. "/url_email_static.txt", "r")
+  if not f then return list end
+  for line in f:lines() do
+    local s = line:gsub("\r$", ""):match("^%s*(.-)%s*$")
+    if s ~= "" and s:sub(1, 1) ~= "#" and s:sub(1, 1) ~= ";" then
+      table.insert(list, s)
+    end
+  end
+  f:close()
+  return list
+end
+
+local url_email_user = nil
+
+local function load_url_email_user()
+  local list = {}
+  local f = io.open(get_user_dir() .. "/url_email_user.txt", "r")
+  if not f then return list end
+  for line in f:lines() do
+    local s = line:gsub("^%s*(.-)%s*$", "%1")
+    if s ~= "" and s:sub(1, 1) ~= "#" and s:sub(1, 1) ~= ";" then
+      table.insert(list, s)
+    end
+  end
+  f:close()
+  return list
+end
+
+local function is_url_or_email(s)
+  if type(s) ~= "string" or #s < 6 or #s > 200 then return false end
+  if s:find("%s") or s:find("。") or s:find("，") then return false end
+  if s:match("^[A-Za-z0-9._%%+-]+@[A-Za-z0-9.-]+%.[A-Za-z][A-Za-z]+$") then return true end
+  if s:match("^(https?://|ftp://|mailto:|file:|www%.)") then return true end
+  if s:match("^[A-Za-z0-9-]+%.[A-Za-z0-9.-]*[A-Za-z][A-Za-z]+$") then return true end
+  return false
+end
+
+local function add_url_email_user(s)
+  if url_email_static == nil then url_email_static = load_url_email_static() end
+  for _, v in ipairs(url_email_static) do if v == s then return end end  -- 静态词库已有的不重复学
+  if url_email_user == nil then url_email_user = load_url_email_user() end
+  for _, v in ipairs(url_email_user) do if v == s then return end end
+  table.insert(url_email_user, 1, s)
+  while #url_email_user > 200 do table.remove(url_email_user) end
+  local f = io.open(get_user_dir() .. "/url_email_user.txt", "w")
+  if not f then return end
+  f:write("# 网址邮箱词库（自动学习；每行一条完整网址/邮箱，可手动清空）\n")
+  for _, v in ipairs(url_email_user) do f:write(v, "\n") end
+  f:close()
+end
+
 function auto_url_email(input, seg)
   if url_email_map == nil then url_email_map = load_url_email_map() end
   local list = url_email_map[input]
-  if not list or #list == 0 then return end
-  for _, item in ipairs(list) do
-    local c = Candidate("auto_url_email", seg.start, seg._end, item.text, "网址邮箱")
-    pcall(function() c.quality = 100 end)  -- 保证网址/邮箱候选稳定出现在第一页
-    yield(c)
+  if list and #list > 0 then
+    for _, item in ipairs(list) do
+      local c = Candidate("auto_url_email", seg.start, seg._end, item.text, "网址邮箱")
+      pcall(function() c.quality = 100 end)  -- 保证网址/邮箱候选稳定出现在第一页
+      yield(c)
+    end
+  end
+  -- 网址邮箱词库（静态初始 + 自动学习）：输入串为完整网址/邮箱的前缀时给出补全候选
+  -- 刻意不参与 auto_url_email_processor 的形态二唯一直上判定，避免误顶拼音候选。
+  if #input >= 2 and input:match("^[a-z0-9.@_+-]+$") then
+    if url_email_static == nil then url_email_static = load_url_email_static() end
+    if url_email_user == nil then url_email_user = load_url_email_user() end
+    local seen = {}
+    local n = 0
+    for _, src in ipairs({ { url_email_static, "网址补全" }, { url_email_user, "网址邮箱" } }) do
+      for _, text in ipairs(src[1]) do
+        if not seen[text] and text ~= input and text:sub(1, #input):lower() == input then
+          seen[text] = true
+          local c = Candidate("auto_url_email_user", seg.start, seg._end, text, src[2])
+          pcall(function() c.quality = 60 end)
+          yield(c)
+          n = n + 1
+          if n >= 5 then break end
+        end
+      end
+      if n >= 5 then break end
+    end
   end
 end
 
@@ -959,6 +1040,13 @@ local function connect_commit(eng, ctx)
       local text = nil
       local target = c or ctx
       pcall(function() text = target:get_commit_text() end)
+      -- 搜狗「网址邮箱词库」：完整上屏的网址/邮箱自动记住，供前缀补全
+      if text and text ~= "" then
+        pcall(function()
+          local s = text:match("^%s*(.-)%s*$")
+          if is_url_or_email(s) then add_url_email_user(s) end
+        end)
+      end
       local inp = last_raw
       if not inp or inp == "" then
         pcall(function() inp = target.input end)
@@ -1142,11 +1230,72 @@ function caps_shift_helper(key, env)
   return 2
 end
 
+-- ============================================================
+-- 六、搜狗「网址输入模式」补齐：非 www. 开头的裸域名（abc.abc）
+--     librime 内建 recognizer/patterns/url 已覆盖 www. / http: / ftp: / mailto: / file:
+--     与 @ 邮箱，但半角句点会被 punctuator 抢成中文句号「。」，导致 abc.abc 被打断。
+--     这里在「2 位以上纯小写字母前缀 + .」时转入临时英文态，把「前缀.」放回
+--     composition，后续字母继续以英文串输入，空格/回车整串上屏。
+--     对齐搜狗帮助：输入非 www. 开头的网址可直接输入 abc.abc（前缀不含数字）。
+-- ============================================================
+local URL_MODE_ON = false
+
+function url_email_mode_processor(key, env)
+  local ctx = env and env.engine and env.engine.context
+  if not ctx then return 2 end
+  -- 保证 commit_notifier 在会话早期连上（ascii 模式无候选时 filter 不会被调用）
+  pcall(function() connect_commit(env.engine, ctx) end)
+  -- 搜狗「网址邮箱词库」自动学习：英文态下按空格/回车提交完整网址或邮箱时直接记住。
+  -- 不能只靠 commit_notifier —— ascii 态无候选时该回调不触发（librime-lua 的 ctx 代理
+  -- 每次都是新对象，filter 不调用时 notifier 可能随代理一起被回收），实测已证实。
+  local rep = key:repr()
+  if (rep == "space" or rep == "Return" or rep == "KP_Enter")
+      and (tonumber(key.modifier) or 0) < 4 then
+    local cur = ctx.input or ""
+    if #cur >= 6 and is_url_or_email(cur) then
+      pcall(function() add_url_email_user(cur) end)
+    end
+  end
+  -- 英文串上屏/清空后恢复中文态（只恢复本处理器自己开启的临时态）
+  if URL_MODE_ON and (ctx.input or "") == "" then
+    URL_MODE_ON = false
+    pcall(function() ctx:set_option("ascii_mode", false) end)
+    return 2
+  end
+  if (tonumber(key.modifier) or 0) >= 4 then return 2 end
+  if rep ~= "period" and rep ~= "." then return 2 end
+  local inp = ctx.input or ""
+  if #inp < 2 or not inp:match("^[a-z][a-z0-9-]*$") then return 2 end
+  -- 只在这串确实是词库里某条网址的前缀时才转英文态：
+  -- 否则打拼音 nihao 再按 . 会被误当网址，中文句号就出不来了。
+  if url_email_static == nil then url_email_static = load_url_email_static() end
+  if url_email_user == nil then url_email_user = load_url_email_user() end
+  local looks_url = false
+  for _, src in ipairs({ url_email_static, url_email_user }) do
+    for _, text in ipairs(src) do
+      if text:sub(1, #inp):lower() == inp then looks_url = true; break end
+    end
+    if looks_url then break end
+  end
+  if not looks_url then return 2 end
+  local ok = pcall(function()
+    ctx:clear()
+    ctx:set_option("ascii_mode", true)
+    ctx:push_input(inp .. ".")
+  end)
+  if ok then
+    URL_MODE_ON = true
+    return 1
+  end
+  return 2
+end
+
 return {
   date_time = date_time,
   sogou_phrase = sogou_phrase,
   auto_url_email = auto_url_email,
   auto_url_email_processor = auto_url_email_processor,
+  url_email_mode_processor = url_email_mode_processor,
   v_mode = v_mode,
   v_mode_processor = v_mode_processor,
   caps_shift_helper = caps_shift_helper,

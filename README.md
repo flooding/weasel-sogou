@@ -1,4 +1,4 @@
-# 小狼毫-搜狗版 v1.0.2（Weasel · 搜狗风格改版）
+# 小狼毫-搜狗版 v1.0.3（Weasel · 搜狗风格改版）
 
 把 [小狼毫（Weasel）0.18.0.2 / Rime 1.19.0](https://github.com/rime/weasel) 调校成接近搜狗拼音使用习惯的一整套配置、词库、Lua 脚本与图形控制台，可直接使用或作为换机恢复包。
 
@@ -31,6 +31,8 @@
 | `custom_phrase.txt` | 固定短语（Rime 原生） | `短语<Tab>编码<Tab>权重` | 行首 `#` 为注释；权重越大越靠前 |
 | `sogou_phrase.txt` | 搜狗 PhraseEdit 风格 | `编码,排序=内容` 或 `编码,排序=#表达式` | 行首 `;` 或 `#` 注释；`#` 开头走动态函数 |
 | `url_email.txt` | 网址 / 邮箱自动补全（纯字面量） | `编码,序号=文本` | 编码只用小写 `a~z`、首位禁 `#`；同一编码可挂多条 |
+| `url_email_static.txt` | 网址邮箱词库（静态初始状态） | 一行一条完整网址 | 随包分发、换机即有内容；行首 `;` / `#` 注释，可自由增删 |
+| `url_email_user.txt` | 网址邮箱词库（自动学习） | 一行一条完整网址/邮箱 | 输入过的网址/邮箱自动记住，最多 200 条；可手动清空 |
 
 内置 **25 个搜狗函数**：`$year` `$month` `$day_dd` `$fullhour` `$minute` `$second` `$week` `$lunar…` 等。已预置编码：`ss`（时间）、`zdydy`（示例）、`rq` / `jintian`（日期）、`sj` / `xianzai`（时间）、`xq` / `xingqi`（星期），以及 `mingtian` / `zuotian`。
 
@@ -43,11 +45,16 @@
 - **v0 ~ v9 十类符号**：`v1` 标点、`v2` 数字序号、`v3` 数学单位、`v4` 平假名、`v5` 片假名、`v6` 希腊/拉丁、`v7` 俄文、`v8` 拼音注音、`v9` 制表符、`v0` 图形符号（★ ♥ ♪ ☀ ✔ ⚡ ☂ ☕ ⚠ ♠♣♦）；输入后翻页选字符。
 - **按键接管**：V 模式下数字键继续作为输入（不用于选候选），选候选用 ↑/↓ + 空格或鼠标；由 `rime.lua` 的 `v_mode`（候选生成，含单敲 v 两页菜单）与 `v_mode_processor`（按键接管、翻页交还原生 pager、第 2 页 1 打开控制台）实现，`luna_pinyin_simp.custom.yaml` 用 `recognizer/patterns/v_mode` 切出独立段、`lua_processor@v_mode_processor` 挂在 `ascii_composer` 之前（才能先截到字母/数字/翻页键），不修改输入法本体。控制台动作由 `rime.lua` 写触发文件 `用户目录\state\v_open_console.trigger`，常驻 `小狼毫齿轮.ahk` 每 250ms 检测并拉起 `pythonw server.py --open`；绝不在输入法线程调用 `os.execute` / `io.popen`（会卡死 WeaselServer）。触发文件路径须与齿轮脚本保持一致（已废弃 `open_console.bat`）。
 
-### 五、网址 / 邮箱自动补全（12-30 新增）
+### 五、网址 / 邮箱自动补全、网址邮箱词库与网址输入模式（12-30 新增）
 - **形态一（多条候选）**：如 `bd` → `www.baidu.com` / `baidu.com`，按数字键 `1`~`6` 选完整串上屏。
 - **形态二（唯一命中）**：如 `mailgmail` → `@gmail.com`，按空格 / 回车 / 小键盘回车直接上屏；多条命中时空格不会乱直上。
 - **避让规则**：`v` 模式与 CapsLock 大写态均正确避让；候选 `quality=100` 保证第一页可见；`connect_commit` 拒绝把网址/邮箱候选写进 `last_pick.txt`。
-- **词库**：`url_email.txt` 为纯字面量，每行 `编码,序号=文本`，编码仅小写 `a~z`、首位禁 `#`；已预置 33 个编码 / 55 条（20 家邮箱登录网址与可推导的 `@` 域后缀，不带 `https://`）。`custom_phrase.txt` 另附「十、邮箱界面高频英文」17 条。新增/修改后须重新部署并重启服务。
+- **编码映射词库**：`url_email.txt` 为纯字面量，每行 `编码,序号=文本`，编码仅小写 `a~z`、首位禁 `#`；已预置 33 个编码 / 55 条（20 家邮箱登录网址与可推导的 `@` 域后缀，不带 `https://`）。`custom_phrase.txt` 另附「十、邮箱界面高频英文」17 条。
+- **网址邮箱词库（对齐搜狗「基础词库 → 网址邮箱词库」）**，两套合起来做**前缀补全**：输入 `www.b` 出 `www.baidu.com` / `www.bilibili.com`，`mail.q` 出 `mail.qq.com`，`git` 出 `github.com`，`out` 出两个 Outlook 网址。
+  - `url_email_static.txt`：**静态初始状态**，随包分发、换机即有内容（约 38 条，来源为本包已有网址、用户《常用邮箱网址与英文原文清单》20 家官方网址、搜狗官方帮助《网址输入模式》示例），可自由增删。
+  - `url_email_user.txt`：**自动学习**，完整上屏的网址/邮箱自动记住（最多 200 条，静态库已有的不重复学），可手动清空。
+- **网址输入模式（对齐搜狗帮助）**：librime 内建 recognizer 已覆盖 `www.` / `http:` / `ftp:` / `mailto:` / `file:` 与 `@` 邮箱；`url_email_mode_processor` 补齐「非 `www.` 开头的裸域名」——当输入串是词库中某条网址的前缀时，按 `.` 转临时英文态，可直接输入 `abc.example.com`。挂在 `engine/processors` 第一位（`ascii_composer` 会吞掉 ascii 态下的后续按键），且只在词库前缀命中时触发，因此 `nihao` 后按 `.` 仍正常出中文句号。
+- 改动 `rime.lua`、任一 YAML 或词库文件后，须重新部署并重启小狼毫服务。
 
 ### 六、选词记忆："选过就第一"
 - 规则写在 `rime.lua` 的 `promote_dynamic` 过滤器里：**最近选中过的词，下次无论自定义短语权重多高，都排在第一位**；其次才是动态/自定义短语、纠错单字、其他候选。
@@ -97,6 +104,8 @@
    ├─ custom_phrase.txt           固定短语（含邮箱界面高频英文 17 条）
    ├─ sogou_phrase.txt            搜狗函数短语
    ├─ url_email.txt               网址/邮箱自动补全词库（纯字面量）
+   ├─ url_email_static.txt        网址邮箱词库·静态初始状态（随包分发，一行一条完整网址）
+   ├─ url_email_user.txt          网址邮箱词库·自动学习（上屏过的网址/邮箱，可手动清空）
    ├─ english.dict.yaml / english.schema.yaml 中英混输英文词典承载方案
    ├─ sogou_standard.dict.yaml / shouxin_extra.dict.yaml  扩充主词典
    ├─ state/                      V 菜单控制台触发文件目录
@@ -156,7 +165,7 @@
   - 换机备份走**本机 OneDrive 客户端**（微软账号）自动上传；未登录 OneDrive 或换用别的微软账号时，备份只留在本机不会上云。换机后先登录**同一微软账号**，再从 OneDrive「小狼毫备份」文件夹取回 zip。备份包不含任何账号、密码、密钥。
   - 小狼毫自带的**用户资料同步**（`WeaselDeployer.exe /sync`，控制台「小狼毫工具」页同名按钮）**不绑定账号**，只同步到 `installation.yaml` 里的 `sync_dir`（当前为 `词库\sync`）；想多机同步可把它改成网盘同步目录并让各机登录同一网盘账号。
 - **改短语**：打开控制台 →「短语」→ 原文编辑直接改、或表格模式逐条改 → 点「保存并立即生效」（约 4 秒生效）。
-- **网址 / 邮箱自动补全**：中文态直接敲 `bd` 选 `www.baidu.com`、`mailgmail` 空格直上 `@gmail.com`；词库在 `url_email.txt`，编码只用小写 `a~z`，新增后重新部署并重启服务。
+- **网址 / 邮箱自动补全与网址邮箱词库**：中文态直接敲 `bd` 选 `www.baidu.com`、`mailgmail` 空格直上 `@gmail.com`；前缀补全敲 `www.b` / `mail.q` / `git` 出完整网址，词库在 `url_email_static.txt`（静态）与 `url_email_user.txt`（自动学习）；编码映射在 `url_email.txt`，编码只用小写 `a~z`。词库可自由增删，改完重新部署并重启服务。
 - **用 V 模式**：中文状态下直接输入 `v` 加内容（数字、小数、日期、算式、`v0`~`v9`）；只敲 `v` 会弹出两页功能菜单（第 1 页 `1`~`9`、`0` 十类符号；按 `PageDown`/`=`/`.` 翻到第 2 页，`1` 打开控制台、`2` 方案选择、`3`~`0` 待用）；控制台「短语」页底部有 V 模式速查卡片。
 - **CapsLock 大写模式**：打开 CapsLock 自动进英文打大写；此时单击 `Shift` 仍可切回中文打拼音，再单击回英文；关闭 CapsLock 恢复原中/英状态（`caps_shift_helper`）。
 - **换配色后齿轮颜色**：编辑 `控制台/小狼毫齿轮.ahk` 顶部 `BG_COLOR` / `FG_COLOR`，退出托盘图标后重新双击「启动」里的快捷方式。

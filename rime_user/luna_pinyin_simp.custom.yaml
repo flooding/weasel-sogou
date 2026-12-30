@@ -45,6 +45,9 @@ patch:
   # V 模式按键必须排在 selector / speller / punctuator 之前，
   # 否则数字键会被当成选候选、运算符会被标点拦截
   "engine/processors":
+    # 必须排第一：进入 ascii 态后 ascii_composer 会吞掉后续所有按键，
+    # 只有排在它之前才能收到空格/回车提交，把完整网址/邮箱记入自动学习词库。
+    - lua_processor@url_email_mode_processor
     - lua_processor@caps_shift_helper
     - lua_processor@v_mode_processor
     - lua_processor@auto_url_email_processor

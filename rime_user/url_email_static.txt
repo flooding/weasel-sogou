@@ -1,0 +1,57 @@
+# ============================================================
+# 网址邮箱词库（静态初始状态，对齐搜狗「基础词库 → 网址邮箱词库 → 一键恢复初始状态」）
+# 文件位置：D:\Program Files\Rime\weasel-0.18.0\词库\url_email_static.txt
+# 由 rime.lua 的 auto_url_email 读取：输入串是某条完整网址的前缀时，给出补全候选。
+# 与 url_email_user.txt（自动学习，运行时生成）分开管理；本文件随备份包分发，换机即有内容。
+# ============================================================
+#
+# 格式：一行一条完整网址，可带协议头、路径；行首 ; 或 # 为注释，空行忽略。
+# 可自由增删；改完需重新部署并重启小狼毫服务（或运行「编辑自定义短语.bat」）。
+#
+# 词条来源（不臆造）：
+#   - 本包 url_email.txt 已预置的常见大站网址；
+#   - 用户《常用邮箱网址与英文原文清单》20 家邮箱官方网址（去掉 https:// 协议头）；
+#   - 搜狗官方帮助《网址输入模式》pinyin.sogou.com/help.php?list=3&q=7 中出现的
+#     www.sogou.com 与 ftp://sogou.com 两个示例网址。
+#
+# 一、常见大站网址
+www.baidu.com
+baidu.com
+www.zhihu.com
+zhihu.com
+zhuanlan.zhihu.com
+www.bilibili.com
+bilibili.com
+github.com
+www.github.com
+blog.csdn.net
+www.csdn.net
+weibo.com
+weibo.cn
+www.douyu.com
+www.huya.com
+www.sogou.com
+ftp://sogou.com
+#
+# 二、常用邮箱登录 / 官方网址（20 家）
+mail.qq.com
+mail.163.com
+mail.126.com
+mail.yeah.net
+mail.sina.com.cn
+mail.sohu.com
+mail.aliyun.com
+exmail.qq.com
+mail.feishu.cn
+mail.google.com
+gmail.com
+outlook.live.com
+outlook.office.com
+mail.yahoo.com
+icloud.com/mail
+mail.zoho.com
+mail.proton.me
+mail.aol.com
+www.gmx.com
+mail.yandex.com
+app.fastmail.com
