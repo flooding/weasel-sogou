@@ -25,7 +25,61 @@ patch:
   # 搜狗快捷键：Shift+空格 全/半角；Ctrl+. 中文/英文标点
   # 小键盘回车：与主回车一致，直接把拼音原样上屏（不选候选）
   # Shift/回车、Ctrl/回车：Rime 默认按音节上屏会插入空格（ni hao），改为等同普通回车（nihao）
-  "key_binder/bindings/+":
+  # ---- 搜狗风格按键绑定（2026-12-30）----
+  # 完整列表替换：移除 Rime 默认的「逗号/句号翻页」，让 , 与 . 只出标点；
+  # 其余保留上游默认，并追加 Shift+空格、Ctrl+.、回车/KP_Enter 与 Lock+* 兼容。
+  # Lock+* 兼容：Weasel 在 CapsLock 开着时用 LOCK 修饰位标记按键，
+  # 这里把 Lock+按键重新注入为不带 Lock 的同键，恢复原生绑定。
+  "key_binder/bindings":
+    - {accept: "Control+p", send: Up, when: composing}
+    - {accept: "Control+n", send: Down, when: composing}
+    - {accept: "Control+b", send: Left, when: composing}
+    - {accept: "Control+f", send: Right, when: composing}
+    - {accept: "Control+a", send: Home, when: composing}
+    - {accept: "Control+e", send: End, when: composing}
+    - {accept: "Control+d", send: Delete, when: composing}
+    - {accept: "Control+k", send: "Shift+Delete", when: composing}
+    - {accept: "Control+h", send: BackSpace, when: composing}
+    - {accept: "Control+g", send: Escape, when: composing}
+    - {accept: "Control+bracketleft", send: Escape, when: composing}
+    - {accept: "Control+y", send: Page_Up, when: composing}
+    - {accept: "Alt+v", send: Page_Up, when: composing}
+    - {accept: "Control+v", send: Page_Down, when: composing}
+    - {accept: minus, send: Page_Up, when: has_menu}
+    - {accept: equal, send: Page_Down, when: has_menu}
+    - {accept: "Control+Shift+1", select: .next, when: always}
+    - {accept: "Control+Shift+2", toggle: ascii_mode, when: always}
+    - {accept: "Control+Shift+3", toggle: full_shape, when: always}
+    - {accept: "Control+Shift+4", toggle: simplification, when: always}
+    - {accept: "Control+Shift+5", toggle: extended_charset, when: always}
+    - {accept: "Control+Shift+exclam", select: .next, when: always}
+    - {accept: "Control+Shift+at", toggle: ascii_mode, when: always}
+    - {accept: "Control+Shift+numbersign", toggle: full_shape, when: always}
+    - {accept: "Control+Shift+dollar", toggle: simplification, when: always}
+    - {accept: "Control+Shift+percent", toggle: extended_charset, when: always}
+    - {accept: "Shift+space", toggle: full_shape, when: always}
+    - {accept: "Control+period", toggle: ascii_punct, when: always}
+    - {accept: KP_Enter, send: Return, when: composing}
+    - {accept: "Shift+KP_Enter", send: Return, when: composing}
+    - {accept: "Control+KP_Enter", send: Return, when: composing}
+    - {accept: "Shift+Return", send: Return, when: composing}
+    - {accept: "Control+Return", send: Return, when: composing}
+    - {accept: "Lock+space", send: space, when: composing}
+    - {accept: "Lock+Return", send: Return, when: composing}
+    - {accept: "Lock+KP_Enter", send: Return, when: composing}
+    - {accept: "Lock+BackSpace", send: BackSpace, when: composing}
+    - {accept: "Lock+Escape", send: Escape, when: composing}
+    - {accept: "Lock+Left", send: Left, when: composing}
+    - {accept: "Lock+Right", send: Right, when: composing}
+    - {accept: "Lock+Up", send: Up, when: composing}
+    - {accept: "Lock+Down", send: Down, when: composing}
+    - {accept: "Lock+Tab", send: Tab, when: composing}
+    - {accept: "Lock+Page_Up", send: Page_Up, when: has_menu}
+    - {accept: "Lock+Page_Down", send: Page_Down, when: has_menu}
+    - {accept: "Lock+minus", send: Page_Up, when: has_menu}
+    - {accept: "Lock+equal", send: Page_Down, when: has_menu}
+    - {accept: "Lock+comma", send: Page_Up, when: paging}
+    - {accept: "Lock+period", send: Page_Down, when: has_menu}
     - { when: always, accept: Shift+space, toggle: full_shape }
     - { when: always, accept: Control+period, toggle: ascii_punct }
     - { when: composing, accept: KP_Enter, send: Return }
@@ -33,14 +87,6 @@ patch:
     - { when: composing, accept: Control+KP_Enter, send: Return }
     - { when: composing, accept: Shift+Return, send: Return }
     - { when: composing, accept: Control+Return, send: Return }
-
-  # ---- CapsLock 大写模式兼容（2026-12-27）----
-  # Weasel 在 CapsLock 开着时会用 LOCK 修饰位标记每一个按键，而 librime 的
-  # 编辑器 / 选择器 / 翻页绑定只认「不带修饰位」的按键，于是在「大写模式 +
-  # 中文态」（CapsLock 开着、再用 Shift 切回中文打字）时：空格、回车、退格、
-  # Esc、方向键、翻页键统统失配，按键被透传给应用程序 —— 表现为候选窗还挂着、
-  # 空格和回车不上屏，而鼠标点候选文字能上屏。
-  # 这里把这些「Lock+按键」重新注入成不带 Lock 的同一个按键，恢复原生绑定。
     - { when: composing, accept: "Lock+space", send: space }
     - { when: composing, accept: "Lock+Return", send: Return }
     - { when: composing, accept: "Lock+KP_Enter", send: Return }
@@ -57,3 +103,4 @@ patch:
     - { when: has_menu, accept: "Lock+equal", send: Page_Down }
     - { when: paging, accept: "Lock+comma", send: Page_Up }
     - { when: has_menu, accept: "Lock+period", send: Page_Down }
+

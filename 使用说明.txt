@@ -10,7 +10,8 @@
    - default.custom.yaml          每页 10 个候选（1~9、0 选词）、Shift 切换中英文（CapsLock 大写模式下仍可用）、
                                   Shift+空格全半角、Ctrl+. 中英标点、方案列表、12-27 新增 16 条 Lock+* 键位兼容
    - luna_pinyin_simp.custom.yaml 简体拼音：8 组搜狗模糊音、首字母简拼、搜狗 5 项拼音纠错、指向扩充词典、
-                                  加载 Lua 动态短语、网址/邮箱自动补全与英文词典（english）
+                                  加载 Lua 动态短语、网址/邮箱自动补全与英文词典（english）；
+                                  12-30 搜狗风格中文标点一键直上：/ 与 \ → 、，[ → 「，] → 」
    - luna_pinyin.extended.dict.yaml  扩充词典入口（系统 luna_pinyin + 搜狗用户词库 + 符号词库）
    - sogou_user.dict.yaml         从你的搜狗用户词库导出的 9.6 万条词，带词频权重
    - sogou_symbols.dict.yaml      搜狗风格符号候选（↑↓←→、×÷√π、℃￥、①②③…）
