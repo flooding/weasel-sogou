@@ -442,7 +442,7 @@ def read_state():
             "sogou_phrases": len(sogou),
         },
         "meta": {
-            "version": "Weasel 0.18.0.2 / librime 1.19.0",
+            "version": "Weasel 0.18.0 / librime 1.18.0",
             "user_dir": USER_DIR, "install_dir": INSTALL_DIR, "console_dir": CONSOLE_DIR,
             "backup": bk,
             "onedrive_root": odir,
@@ -1133,9 +1133,10 @@ def open_window():
 
 
 class ConsoleServer(ThreadingHTTPServer):
-    # Windows 下 SO_REUSEADDR 允许重复绑定同一端口，会导致多开僵尸服务；
-    # 关掉它，第二次启动绑定失败后就走“只打开窗口”的分支。
-    allow_reuse_address = False
+    # 必须允许复用地址：否则服务被结束/崩溃后，端口处于 TIME_WAIT 的 1~2 分钟内
+    # 重新启动会绑定失败，脚本会误以为“已有实例”直接退出（表现为点了打不开控制台）。
+    # 多开由 main() 里的 connect 探测兜住：已有实例在监听时不会走到 bind。
+    allow_reuse_address = True
 
 
 def main():

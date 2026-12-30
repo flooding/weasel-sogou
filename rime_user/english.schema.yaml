@@ -1,0 +1,30 @@
+# Rime schema - 英文词库承载方案（仅作为 luna_pinyin_simp 的 dependencies 编译 english.table.bin，不加入方案选单）
+schema:
+  schema_id: english
+  name: Easy English
+  version: "1.0"
+  description: 中英混输英文词典承载方案
+
+engine:
+  processors:
+    - ascii_composer
+    - key_binder
+    - speller
+    - navigator
+    - express_editor
+  segmentors:
+    - ascii_segmentor
+    - matcher
+    - abc_segmentor
+    - fallback_segmentor
+  translators:
+    - table_translator
+  filters:
+    - uniquifier
+
+translator:
+  dictionary: english
+  enable_sentence: false
+  enable_completion: false
+  enable_user_dict: false
+  initial_quality: 1.0

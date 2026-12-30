@@ -56,3 +56,36 @@
 #
 # 八、下面这条是生效中的示例，可改成自己的内容
 自定义短语	zdydy	100
+
+# ============================================================
+# 九、英文单词固定短语（解决英文单词不能记忆）
+#   格式仍是：短语<Tab>编码<Tab>权重
+#   编码直接用英文单词小写全拼，打全拼即可上屏/置顶
+#   权重 1000 保证排在普通拼音候选之前
+# ============================================================
+solidworks	solidworks	1000
+step	step	1000
+dxf	dxf	1000
+gb	gb	200
+
+# ============================================================
+# 十、邮箱界面高频英文（2026-12-30 用户清单；Tab 分列，短语在前、编码在中、权重在后）
+#     短词用 200 避免压常用拼音，其余 1000
+# ============================================================
+Inbox	inbox	1000
+Sent	sent	200
+Drafts	drafts	1000
+Trash	trash	1000
+Bin	bin	200
+Spam	spam	1000
+Junk	junk	1000
+Compose	compose	1000
+Reply	reply	1000
+Forward	forward	1000
+Cc	cc	200
+Bcc	bcc	200
+Attachment	attachment	1000
+Subject	subject	1000
+Recipient	recipient	1000
+Signature	signature	1000
+Search	search	1000

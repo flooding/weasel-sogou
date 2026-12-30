@@ -6,8 +6,8 @@ patch:
 
   # ---- 配色：深灰底 + 白字 + 橙色高亮（无高亮色块，只变文字颜色）----
   # 注意：Weasel 的颜色是 0xBBGGRR（COLORREF），橙色的字节序是 0x3070F0
-  "style/color_scheme": sogou_dark
-  "style/color_scheme_dark": sogou_dark
+  "style/color_scheme": sogou_light
+  "style/color_scheme_dark": sogou_light
   "preset_color_schemes/sogou_dark":
     name: "搜狗暗色"
     author: "custom"

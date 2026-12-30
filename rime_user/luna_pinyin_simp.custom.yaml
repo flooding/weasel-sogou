@@ -47,6 +47,7 @@ patch:
   "engine/processors":
     - lua_processor@caps_shift_helper
     - lua_processor@v_mode_processor
+    - lua_processor@auto_url_email_processor
     - ascii_composer
     - recognizer
     - key_binder
@@ -58,6 +59,7 @@ patch:
   "engine/translators/+":
     - lua_translator@date_time
     - lua_translator@sogou_phrase
+    - lua_translator@auto_url_email
     - lua_translator@v_mode
     - table_translator@english
   # 中英混输：中文状态下直接敲英文单词即出候选（如 hello / SolidWorks）

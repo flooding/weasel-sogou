@@ -7,6 +7,7 @@
 --   lua_processor@v_mode_processor  V 模式按键接管（须位于 selector 之前）
 --   lua_processor@caps_shift_helper CapsLock 大写模式下仍可用 Shift 切中英（须位于 ascii_composer 之前）
 --   lua_filter@promote_dynamic   把动态短语候选提到候选栏最前面
+--   lua_translator@auto_url_email 网址/邮箱自动补全（输入域名前缀→候选完整网址/邮箱）
 --
 -- 内置动态编码：
 --   rq / jintian   今天日期        2026-12-25、2026年12月25日
@@ -205,6 +206,73 @@ function sogou_phrase(input, seg)
       yield(Candidate("sogou_phrase", seg.start, seg._end, text, "短语"))
     end
   end
+end
+
+-- ============================================================
+-- 三·补、网址 / 邮箱自动补全（纯字面量映射，形态一候选可选 + 形态二唯一命中直上）
+-- 词库：<用户数据目录>/url_email.txt，格式 编码,排序=完整串，纯字面量不展开 #
+-- ============================================================
+local url_email_map = nil
+
+local function load_url_email_map()
+  local map = {}
+  local path = get_user_dir() .. "/url_email.txt"
+  local f = io.open(path, "r")
+  if not f then return map end
+  local content = f:read("a") or ""
+  f:close()
+  content = content:gsub("^\239\187\191", "")
+  local seq = 0
+  for line in (content .. "\n"):gmatch("(.-)\n") do
+    line = line:gsub("\r$", "")
+    local s = line:match("^%s*(.-)%s*$")
+    if s ~= "" and s:sub(1, 1) ~= ";" and s:sub(1, 1) ~= "#" then
+      local code, order, text = s:match("^([^,=]+),%s*(%d+)%s*=(.*)$")
+      if code and order then
+        code = code:match("^%s*(.-)%s*$")
+        text = (text or ""):match("^%s*(.-)%s*$")
+        if code ~= "" and text ~= "" then
+          seq = seq + 1
+          map[code] = map[code] or {}
+          table.insert(map[code], { text = text, order = tonumber(order) or 9999, seq = seq })
+        end
+      end
+    end
+  end
+  for _, list in pairs(map) do
+    table.sort(list, function(a, b)
+      if a.order ~= b.order then return a.order < b.order end
+      return a.seq < b.seq
+    end)
+  end
+  return map
+end
+
+function auto_url_email(input, seg)
+  if url_email_map == nil then url_email_map = load_url_email_map() end
+  local list = url_email_map[input]
+  if not list or #list == 0 then return end
+  for _, item in ipairs(list) do
+    local c = Candidate("auto_url_email", seg.start, seg._end, item.text, "网址邮箱")
+    pcall(function() c.quality = 100 end)  -- 保证网址/邮箱候选稳定出现在第一页
+    yield(c)
+  end
+end
+
+function auto_url_email_processor(key, env)
+  local ctx = env and env.engine and env.engine.context
+  if not ctx then return 2 end
+  local inp = ctx.input or ""
+  if inp == "" or inp:sub(1, 1) == "v" then return 2 end
+  if (tonumber(key.modifier) or 0) >= 4 then return 2 end  -- Shift=1, CapsLock=2, Ctrl=4, Alt=8
+  local repr = key:repr()
+  if repr ~= "space" and repr ~= "Return" and repr ~= "KP_Enter" then return 2 end
+  if url_email_map == nil then url_email_map = load_url_email_map() end
+  local list = url_email_map[inp]
+  if not list or #list ~= 1 then return 2 end  -- 仅唯一命中直上，多条走形态一
+  env.engine:commit_text(list[1].text)
+  ctx:clear()
+  return 1
 end
 
 -- ============================================================
@@ -899,10 +967,18 @@ local function connect_commit(eng, ctx)
       -- 否则记下「v → 打开控制台」后，会把第 1 项顶到最前、把原第 1 项挤到第 2 页。
       if text and text ~= "" and inp and inp ~= "" and inp ~= text
           and inp:match("^[a-z]+$") and not v_is_active(inp) then
-        load_last_pick()
-        if last_pick[inp] ~= text then
-          last_pick[inp] = text
-          save_last_pick()
+        -- 网址/邮箱候选不写入 last_pick.txt（§5.2 第 4 条：避免顶乱普通拼音候选）
+        if url_email_map == nil then url_email_map = load_url_email_map() end
+        local is_url_cand = false
+        for _, item in ipairs(url_email_map[inp] or {}) do
+          if item.text == text then is_url_cand = true; break end
+        end
+        if not is_url_cand then
+          load_last_pick()
+          if last_pick[inp] ~= text then
+            last_pick[inp] = text
+            save_last_pick()
+          end
         end
       end
     end)
@@ -1069,6 +1145,8 @@ end
 return {
   date_time = date_time,
   sogou_phrase = sogou_phrase,
+  auto_url_email = auto_url_email,
+  auto_url_email_processor = auto_url_email_processor,
   v_mode = v_mode,
   v_mode_processor = v_mode_processor,
   caps_shift_helper = caps_shift_helper,

@@ -7,5 +7,7 @@ use_preset_vocabulary: true
 import_tables:
   - luna_pinyin
   - sogou_user
+  - sogou_standard
+  - shouxin_extra
   - sogou_symbols
 ...

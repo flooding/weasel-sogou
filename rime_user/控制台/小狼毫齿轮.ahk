@@ -12,8 +12,11 @@
 #Persistent
 SetBatchLines, -1
 
-CONSOLE_BAT := "D:/Program Files/Rime/weasel-0.18.0/词库/启动小狼毫控制台.bat"
-CONSOLE_DIR := "D:/Program Files/Rime/weasel-0.18.0/词库"
+CONSOLE_DIR := "D:\Program Files\Rime\weasel-0.18.0\词库"
+CONSOLE_BAT := CONSOLE_DIR . "\启动小狼毫控制台.bat"
+; V 模式菜单「打开控制台」的触发文件：rime.lua 只负责写这个文件，
+; 由本脚本（已在后台常驻）检测后真正启动控制台，避免在输入法进程里调用 os.execute 卡死。
+TRIGGER_FILE := CONSOLE_DIR . "\state\v_open_console.trigger"
 
 ; ---- 贴合参数（像素，按 100% 缩放实测校准；换机缩放不同时只调这几个数）----
 INSET_L := 12        ; 候选窗窗口矩形 -> 可见面板 的左边距（系统透明边框）
@@ -42,6 +45,7 @@ Menu, Tray, Add, 打开小狼毫控制台, GearClick
 Menu, Tray, Add, 退出齿轮按钮, ExitGear
 
 SetTimer, TrackCandidate, 50
+SetTimer, WatchVConsole, 250
 Gosub, TrackCandidate
 return
 
@@ -81,9 +85,35 @@ DllCall("SetWindowPos", "Ptr", GearHwnd, "Ptr", -1, "Int", 0, "Int", 0, "Int", 0
 return
 
 GearClick:
+OpenConsole:
+; 直接启动内置 pythonw 运行 server.py，不经过 cmd/bat：
+; 少一层引号与中文路径的命令行解析，实测比 cmd 方式更稳定。
+PYW := CONSOLE_DIR . "\控制台\runtime\python\pythonw.exe"
+SRV := CONSOLE_DIR . "\控制台\server.py"
+if (FileExist(PYW) && FileExist(SRV))
+{
+    Run, "%PYW%" "%SRV%" --open, %CONSOLE_DIR%, Hide
+    return
+}
+; 兜底：内置 runtime 缺失时仍走批处理
 if !FileExist(CONSOLE_BAT)
     return
 Run, %ComSpec% /c ""%CONSOLE_BAT%"", %CONSOLE_DIR%, Hide
+return
+
+; V 模式「打开控制台」触发文件检测：只认 5 秒内的新触发，处理完立即删除
+WatchVConsole:
+if !FileExist(TRIGGER_FILE)
+    return
+FileGetTime, trigTime, %TRIGGER_FILE%, M
+if (trigTime = "")
+    return
+nowTime := A_Now
+FileDelete, %TRIGGER_FILE%
+EnvSub, nowTime, %trigTime%, Seconds
+if (nowTime > 5)
+    return
+Gosub, OpenConsole
 return
 
 ExitGear:
