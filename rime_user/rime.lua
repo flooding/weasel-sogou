@@ -7,7 +7,7 @@
 --   lua_processor@v_mode_processor  V 模式按键接管（须位于 selector 之前）
 --   lua_processor@caps_shift_helper CapsLock 大写模式下仍可用 Shift 切中英（须位于 ascii_composer 之前）
 --   lua_filter@promote_dynamic   把动态短语候选提到候选栏最前面
---   lua_translator@auto_url_email 网址/邮箱自动补全（输入域名前缀→候选完整网址/邮箱）
+--   lua_translator@auto_url_email 网址/邮箱/自定义串自动补全（输入前缀→候选完整串）
 --
 -- 内置动态编码：
 --   rq / jintian   今天日期        2026-12-25、2026年12月25日
@@ -284,6 +284,85 @@ local function load_url_email_user()
   return list
 end
 
+-- ---------- 3·补3、通用自定义串学习（不限网址邮箱）----------
+-- 搜狗「用户词库 → 英文/字符串自学习」：任何一串 ASCII 字母/数字/常见符号，
+-- 只要在中文态敲完整串后按回车上屏，就记入 url_email_user.txt，
+-- 下次敲前几个字母由 auto_url_email 给出置顶补全候选（注释「我的词」）。
+-- 防污染关键：完全能切分为合法拼音音节的串（nihao / ziliao …）视为普通拼音输入，不学。
+-- 音节表来源：D:/Program Files/Rime/weasel-0.18.0/data/luna_pinyin.dict.yaml 词典拼音列，
+--   424 个标准音节，最长 6 字母；随本文件固定，不依赖运行时读取词典。
+local PY_SYLLABLES = {
+  "a", "ai", "an", "ang", "ao", "ba", "bai", "ban", "bang", "bao",
+  "bei", "ben", "beng", "bi", "bian", "biang", "biao", "bie", "bin", "bing",
+  "bo", "bu", "ca", "cai", "can", "cang", "cao", "ce", "cei", "cen",
+  "ceng", "cha", "chai", "chan", "chang", "chao", "che", "chen", "cheng", "chi",
+  "chong", "chou", "chu", "chua", "chuai", "chuan", "chuang", "chui", "chun", "chuo",
+  "ci", "cong", "cou", "cu", "cuan", "cui", "cun", "cuo", "da", "dai",
+  "dan", "dang", "dao", "de", "dei", "den", "deng", "di", "dia", "dian",
+  "diao", "die", "din", "ding", "diu", "dong", "dou", "du", "duan", "dui",
+  "dun", "duo", "e", "eh", "ei", "en", "eng", "er", "fa", "fan",
+  "fang", "fei", "fen", "feng", "fiao", "fo", "fong", "fou", "fu", "ga",
+  "gai", "gan", "gang", "gao", "ge", "gei", "gen", "geng", "gong", "gou",
+  "gu", "gua", "guai", "guan", "guang", "gui", "gun", "guo", "ha", "hai",
+  "han", "hang", "hao", "he", "hei", "hen", "heng", "hong", "hou", "hu",
+  "hua", "huai", "huan", "huang", "hui", "hun", "huo", "ji", "jia", "jian",
+  "jiang", "jiao", "jie", "jin", "jing", "jiong", "jiu", "ju", "juan", "jue",
+  "jun", "ka", "kai", "kan", "kang", "kao", "ke", "kei", "ken", "keng",
+  "kong", "kou", "ku", "kua", "kuai", "kuan", "kuang", "kui", "kun", "kuo",
+  "la", "lai", "lan", "lang", "lao", "le", "lei", "leng", "li", "lia",
+  "lian", "liang", "liao", "lie", "lin", "ling", "liu", "lo", "long", "lou",
+  "lu", "luan", "lun", "luo", "lv", "lvan", "lve", "ma", "mai", "man",
+  "mang", "mao", "me", "mei", "men", "meng", "mi", "mian", "miao", "mie",
+  "min", "ming", "miu", "mo", "mou", "mu", "na", "nai", "nan", "nang",
+  "nao", "ne", "nei", "nen", "neng", "ni", "nia", "nian", "niang", "niao",
+  "nie", "nin", "ning", "niu", "nong", "nou", "nu", "nuan", "nun", "nuo",
+  "nv", "nve", "o", "ou", "pa", "pai", "pan", "pang", "pao", "pei",
+  "pen", "peng", "pi", "pia", "pian", "piao", "pie", "pin", "ping", "po",
+  "pou", "pu", "qi", "qia", "qian", "qiang", "qiao", "qie", "qin", "qing",
+  "qiong", "qiu", "qu", "quan", "que", "qun", "ran", "rang", "rao", "re",
+  "ren", "reng", "ri", "rong", "rou", "ru", "rua", "ruan", "rui", "run",
+  "ruo", "sa", "sai", "san", "sang", "sao", "se", "sei", "sen", "seng",
+  "sha", "shai", "shan", "shang", "shao", "she", "shei", "shen", "sheng", "shi",
+  "shou", "shu", "shua", "shuai", "shuan", "shuang", "shui", "shun", "shuo", "si",
+  "song", "sou", "su", "suan", "sui", "sun", "suo", "ta", "tai", "tan",
+  "tang", "tao", "te", "tei", "teng", "ti", "tian", "tiao", "tie", "ting",
+  "tong", "tou", "tu", "tuan", "tui", "tun", "tuo", "wa", "wai", "wan",
+  "wang", "wei", "wen", "weng", "wo", "wong", "wu", "xi", "xia", "xian",
+  "xiang", "xiao", "xie", "xin", "xing", "xiong", "xiu", "xu", "xuan", "xue",
+  "xun", "ya", "yai", "yan", "yang", "yao", "ye", "yi", "yin", "ying",
+  "yo", "yong", "you", "yu", "yuan", "yue", "yun", "za", "zai", "zan",
+  "zang", "zao", "ze", "zei", "zen", "zeng", "zha", "zhai", "zhan", "zhang",
+  "zhao", "zhe", "zhei", "zhen", "zheng", "zhi", "zhong", "zhou", "zhu", "zhua",
+  "zhuai", "zhuan", "zhuang", "zhui", "zhun", "zhuo", "zi", "zong", "zou", "zu",
+  "zuan", "zui", "zun", "zuo",
+}
+local PY_SYLLABLE_SET = {}
+for _, s in ipairs(PY_SYLLABLES) do PY_SYLLABLE_SET[s] = true end
+
+local function is_pinyin_string(s)
+  if type(s) ~= "string" or #s == 0 or not s:match("^[a-z]+$") then return false end
+  local n = #s
+  local ok = { [0] = true }
+  for i = 1, n do
+    for j = math.max(1, i - 5), i do
+      if ok[j - 1] and PY_SYLLABLE_SET[s:sub(j, i)] then
+        ok[i] = true
+        break
+      end
+    end
+  end
+  return ok[n] == true
+end
+
+local function is_learnable(s)
+  if type(s) ~= "string" then return false end
+  if #s < 4 or #s > 200 then return false end
+  if s:find("%s") then return false end
+  if not s:match("^[A-Za-z0-9._+@:/%-]+$") then return false end
+  if is_pinyin_string(s:lower()) then return false end
+  return true
+end
+
 local function is_url_or_email(s)
   if type(s) ~= "string" or #s < 6 or #s > 200 then return false end
   if s:find("%s") or s:find("。") or s:find("，") then return false end
@@ -299,10 +378,10 @@ local function add_url_email_user(s)
   if url_email_user == nil then url_email_user = load_url_email_user() end
   for _, v in ipairs(url_email_user) do if v == s then return end end
   table.insert(url_email_user, 1, s)
-  while #url_email_user > 200 do table.remove(url_email_user) end
+  while #url_email_user > 500 do table.remove(url_email_user) end
   local f = io.open(get_user_dir() .. "/url_email_user.txt", "w")
   if not f then return end
-  f:write("# 网址邮箱词库（自动学习；每行一条完整网址/邮箱，可手动清空）\n")
+  f:write("# 网址邮箱 / 自定义串词库（自动学习；每行一条完整串，可手动清空）\n")
   for _, v in ipairs(url_email_user) do f:write(v, "\n") end
   f:close()
 end
@@ -319,7 +398,7 @@ function auto_url_email(input, seg)
   end
   -- 网址邮箱词库（静态初始 + 自动学习）：输入串为完整网址/邮箱的前缀时给出补全候选
   -- 刻意不参与 auto_url_email_processor 的形态二唯一直上判定，避免误顶拼音候选。
-  if #input >= 2 and input:match("^[a-z0-9.@_+-]+$") then
+  if #input >= 2 and input:match("^[a-z0-9.@_+%:/-]+$") then
     if url_email_static == nil then url_email_static = load_url_email_static() end
     -- 动态学习库由 processor / 其它会话随时写盘，进程内缓存会滞后（换会话、服务状态变化都可能
     -- 让"刚学会的串"不进候选）。文件 ≤200 行，每次翻译重读一次，开销可忽略。
@@ -330,7 +409,9 @@ function auto_url_email(input, seg)
       for _, text in ipairs(src[1]) do
         if not seen[text] and text ~= input and text:sub(1, #input):lower() == input then
           seen[text] = true
-          local c = Candidate("auto_url_email_user", seg.start, seg._end, text, src[2])
+          local cm = src[2]
+          if cm == "网址邮箱" and not is_url_or_email(text) then cm = "我的词" end
+          local c = Candidate("auto_url_email_user", seg.start, seg._end, text, cm)
           -- quality 实测不影响 Lua 候选排序；「网址邮箱」类由 promote_dynamic 置顶
           pcall(function() c.quality = 60 end)
           yield(c)
@@ -1047,7 +1128,7 @@ local function connect_commit(eng, ctx)
       if text and text ~= "" then
         pcall(function()
           local s = text:match("^%s*(.-)%s*$")
-          if is_url_or_email(s) then add_url_email_user(s) end
+          if is_url_or_email(s) or is_learnable(s) then add_url_email_user(s) end
         end)
       end
       local inp = last_raw
@@ -1094,10 +1175,10 @@ end
 
 local function is_dynamic(cand)
   local c = cand.comment or ""
-  -- 「网址邮箱」= 自动学习词库 / 编码映射：亲自输入过或主动配过的完整串，
+  -- 「网址邮箱」/「我的词」= 自动学习词库 / 编码映射：亲自输入过或主动配过的完整串，
   -- 提到候选最前，使"敲前几个字母 + 空格"就能上屏。静态词库「网址补全」不参与置顶，
   -- 避免 bai/git 这类恰好也是词库前缀的拼音被网址抢位。
-  return c == "日期" or c == "时间" or c == "星期" or c == "短语" or c == "网址邮箱"
+  return c == "日期" or c == "时间" or c == "星期" or c == "短语" or c == "网址邮箱" or c == "我的词"
 end
 
 function promote_dynamic(input, env)
@@ -1258,9 +1339,17 @@ function url_email_mode_processor(key, env)
   if (rep == "space" or rep == "Return" or rep == "KP_Enter")
       and (tonumber(key.modifier) or 0) < 4 then
     local cur = ctx.input or ""
+    -- 网址/邮箱（>=6 位）与通用自定义串（>=4 位）都记入学习库。
+    -- 中文态空格是「选候选上屏」，不宜据拼音串学习；回车 / 英文态才学通用串。
+    local learn = false
     if #cur >= 6 and is_url_or_email(cur) then
-      pcall(function() add_url_email_user(cur) end)
+      learn = true
+    elseif #cur >= 4 and is_learnable(cur) then
+      local ascii = false
+      pcall(function() ascii = ctx:get_option("ascii_mode") end)
+      if rep ~= "space" or ascii then learn = true end
     end
+    if learn then pcall(function() add_url_email_user(cur) end) end
   end
   -- 英文串上屏/清空后恢复中文态（只恢复本处理器自己开启的临时态）
   if URL_MODE_ON and (ctx.input or "") == "" then
@@ -1286,8 +1375,10 @@ function url_email_mode_processor(key, env)
   local looks_url = false
   for _, src in ipairs({ url_email_static, url_email_user }) do
     for _, text in ipairs(src) do
-      local d = domain_of(text)
-      if text:sub(1, #inp):lower() == inp or d:sub(1, #inp) == inp then looks_url = true; break end
+      if is_url_or_email(text) then
+        local d = domain_of(text)
+        if text:sub(1, #inp):lower() == inp or d:sub(1, #inp) == inp then looks_url = true; break end
+      end
     end
     if looks_url then break end
   end

@@ -1,4 +1,4 @@
-# 小狼毫-搜狗版 v1.0.5（Weasel · 搜狗风格改版）
+# 小狼毫-搜狗版 v1.0.6（Weasel · 搜狗风格改版）
 
 把 [小狼毫（Weasel）0.18.0.2 / Rime 1.19.0](https://github.com/rime/weasel) 调校成接近搜狗拼音使用习惯的一整套配置、词库、Lua 脚本与图形控制台，可直接使用或作为换机恢复包。
 
@@ -32,7 +32,7 @@
 | `sogou_phrase.txt` | 搜狗 PhraseEdit 风格 | `编码,排序=内容` 或 `编码,排序=#表达式` | 行首 `;` 或 `#` 注释；`#` 开头走动态函数 |
 | `url_email.txt` | 网址 / 邮箱自动补全（纯字面量） | `编码,序号=文本` | 编码只用小写 `a~z`、首位禁 `#`；同一编码可挂多条 |
 | `url_email_static.txt` | 网址邮箱词库（静态初始状态） | 一行一条完整网址 | 随包分发、换机即有内容；行首 `;` / `#` 注释，可自由增删 |
-| `url_email_user.txt` | 网址邮箱词库（自动学习） | 一行一条完整网址/邮箱 | 输入过的网址/邮箱自动记住，最多 200 条；可手动清空 |
+| `url_email_user.txt` | 网址邮箱 / 自定义串词库（自动学习） | 一行一条完整串 | 上屏过的网址/邮箱/自定义串自动记住，最多 500 条；可手动清空 |
 
 内置 **25 个搜狗函数**：`$year` `$month` `$day_dd` `$fullhour` `$minute` `$second` `$week` `$lunar…` 等。已预置编码：`ss`（时间）、`zdydy`（示例）、`rq` / `jintian`（日期）、`sj` / `xianzai`（时间）、`xq` / `xingqi`（星期），以及 `mingtian` / `zuotian`。
 
@@ -52,7 +52,7 @@
 - **编码映射词库**：`url_email.txt` 为纯字面量，每行 `编码,序号=文本`，编码仅小写 `a~z`、首位禁 `#`；已预置 33 个编码 / 55 条（20 家邮箱登录网址与可推导的 `@` 域后缀，不带 `https://`）。`custom_phrase.txt` 另附「十、邮箱界面高频英文」17 条。
 - **网址邮箱词库（对齐搜狗「基础词库 → 网址邮箱词库」）**，两套合起来做**前缀补全**：输入 `www.b` 出 `www.baidu.com` / `www.bilibili.com`，`mail.q` 出 `mail.qq.com`，`git` 出 `github.com`，`out` 出两个 Outlook 网址。
   - `url_email_static.txt`：**静态初始状态**，随包分发、换机即有内容（约 38 条，来源为本包已有网址、用户《常用邮箱网址与英文原文清单》20 家官方网址、搜狗官方帮助《网址输入模式》示例），可自由增删。
-  - `url_email_user.txt`：**自动学习**，完整上屏的网址/邮箱自动记住（最多 200 条，静态库已有的不重复学），可手动清空。
+  - `url_email_user.txt`：**自动学习**，完整上屏的网址/邮箱/自定义串自动记住（最多 500 条，静态库已有的不重复学），可手动清空。
 - **网址输入模式（对齐搜狗帮助）**：librime 内建 recognizer 已覆盖 `www.` / `http:` / `ftp:` / `mailto:` / `file:` 与 `@` 邮箱；`url_email_mode_processor` 补齐「非 `www.` 开头的裸域名」——当输入串是词库中某条网址的前缀时，按 `.` 转临时英文态，可直接输入 `abc.example.com`。挂在 `engine/processors` 第一位（`ascii_composer` 会吞掉 ascii 态下的后续按键），且只在词库前缀命中时触发，因此 `nihao` 后按 `.` 仍正常出中文句号。
 - **v1.0.4 按官方帮助补齐（12-30 22:35）**：`default.custom.yaml` 整条覆盖 `recognizer/patterns/url`，补上官方《网址输入模式》列举而内建缺失的 `telnet:` 前缀；`english/enable_user_dict: true` 对齐官方「用户词库按内容分中文/英文/网址邮箱三类」；控制台「词库与符号」页新增**一键恢复初始状态**（对齐官方「同时清空中文、英文和网址邮箱词库，都恢复到初始状态」）——同时清 `url_email_user.txt`、`last_pick.txt`、`luna_pinyin.userdb`、`english.userdb`，旧数据先整体备份、userdb 只重命名保留可回滚，静态初始词库与配置/短语不受影响，随后自动部署并重启服务。
 - **v1.0.5 修复「输入过一次却不带出来」（12-31 09:55）**：`auto_url_email` 每次翻译**重读** `url_email_user.txt`（原本进程内缓存，学会新串后服务状态一变就可能滞后）；`promote_dynamic` 把注释「网址邮箱」的候选纳入置顶集合（学习库/编码映射优先，静态「网址补全」不参与，避免 `bai`/`git` 这类拼音被网址抢位）；`url_email_mode_processor` 的域名判定扩展到「域名片段前缀」，学会 `lirenyi@outlook.com` 后 `outlook.` 也能转英文态整串输入。实测结论：Lua 候选 `quality` **不影响**排序，靠 filter 重排；输入串本身是完整拼音（如 `lirenyi`）时首候选可能被选词记忆占用，敲更短前缀（`lir`）+ 空格即可上屏完整邮箱。
@@ -107,7 +107,7 @@
    ├─ sogou_phrase.txt            搜狗函数短语
    ├─ url_email.txt               网址/邮箱自动补全词库（纯字面量）
    ├─ url_email_static.txt        网址邮箱词库·静态初始状态（随包分发，一行一条完整网址）
-   ├─ url_email_user.txt          网址邮箱词库·自动学习（上屏过的网址/邮箱，可手动清空）
+   ├─ url_email_user.txt          网址邮箱 / 自定义串词库·自动学习（上屏过的完整串，可手动清空）
    ├─ english.dict.yaml / english.schema.yaml 中英混输英文词典承载方案
    ├─ sogou_standard.dict.yaml / shouxin_extra.dict.yaml  扩充主词典
    ├─ state/                      V 菜单控制台触发文件目录
@@ -167,7 +167,8 @@
   - 换机备份走**本机 OneDrive 客户端**（微软账号）自动上传；未登录 OneDrive 或换用别的微软账号时，备份只留在本机不会上云。换机后先登录**同一微软账号**，再从 OneDrive「小狼毫备份」文件夹取回 zip。备份包不含任何账号、密码、密钥。
   - 小狼毫自带的**用户资料同步**（`WeaselDeployer.exe /sync`，控制台「小狼毫工具」页同名按钮）**不绑定账号**，只同步到 `installation.yaml` 里的 `sync_dir`（当前为 `词库\sync`）；想多机同步可把它改成网盘同步目录并让各机登录同一网盘账号。
 - **改短语**：打开控制台 →「短语」→ 原文编辑直接改、或表格模式逐条改 → 点「保存并立即生效」（约 4 秒生效）。
-- **网址 / 邮箱自动补全与网址邮箱词库**：中文态直接敲 `bd` 选 `www.baidu.com`、`mailgmail` 空格直上 `@gmail.com`；前缀补全敲 `www.b` / `mail.q` / `git` 出完整网址，词库在 `url_email_static.txt`（静态）与 `url_email_user.txt`（自动学习）；编码映射在 `url_email.txt`，编码只用小写 `a~z`。词库可自由增删，改完重新部署并重启服务。
+- **网址 / 邮箱 / 自定义串自动补全与词库**：中文态直接敲 `bd` 选 `www.baidu.com`、`mailgmail` 空格直上 `@gmail.com`；前缀补全敲 `www.b` / `mail.q` / `git` 出完整网址，词库在 `url_email_static.txt`（静态）与 `url_email_user.txt`（自动学习）；编码映射在 `url_email.txt`，编码只用小写 `a~z`。自定义串（账号/代号/英文串）敲完整串回车上屏一次即被记住，之后敲前缀由「我的词」候选置顶补全，能切分为合法拼音的普通拼音串不会被误学。词库可自由增删，改完重新部署并重启服务。
+- **v1.0.6 通用自定义串学习（12-31）**：把「上屏即记住」从网址/邮箱推广到任意 ASCII 字母/数字串。中文态敲完整串按回车上屏 → 写入 `url_email_user.txt`；下次敲前缀，首位出现完整串（注释「我的词」），空格上屏。判据是**能否完整切分为合法拼音音节**（音节表取自系统 `data/luna_pinyin.dict.yaml`，424 个），因此 `nihao`/`ziliao` 这类普通拼音不会被误学；学习库上限 200→500 条，`promote_dynamic` 同时置顶「我的词」。例：`floodingrenyi` 输一次后 `flo`/`flood` + 空格即上屏完整串，`weaseluser`、`solidworks`、`qwertycode` 同类可用。已知限制：中文态数字键用于选候选，含数字的串（`sw2022sp05`）无法整串输入学习；大小写按引擎归一为小写。
 - **用 V 模式**：中文状态下直接输入 `v` 加内容（数字、小数、日期、算式、`v0`~`v9`）；只敲 `v` 会弹出两页功能菜单（第 1 页 `1`~`9`、`0` 十类符号；按 `PageDown`/`=`/`.` 翻到第 2 页，`1` 打开控制台、`2` 方案选择、`3`~`0` 待用）；控制台「短语」页底部有 V 模式速查卡片。
 - **CapsLock 大写模式**：打开 CapsLock 自动进英文打大写；此时单击 `Shift` 仍可切回中文打拼音，再单击回英文；关闭 CapsLock 恢复原中/英状态（`caps_shift_helper`）。
 - **换配色后齿轮颜色**：编辑 `控制台/小狼毫齿轮.ahk` 顶部 `BG_COLOR` / `FG_COLOR`，退出托盘图标后重新双击「启动」里的快捷方式。
