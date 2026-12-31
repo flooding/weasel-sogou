@@ -1234,9 +1234,12 @@ end
 function delete_candidate_processor(key, env)
   local ctx = env and env.engine and env.engine.context
   if not ctx then return 2 end
-  local repr = key:repr()
-  -- key:repr() 对组合键返回完整修饰名（如 Shift+Control+Alt+F12），不能只比 "F12"
-  if (tonumber(key.modifier) or 0) ~= 13 or not (repr or ""):find("F12", 1, true) then return 2 end
+  local repr = key:repr() or ""
+  local mod = tonumber(key.modifier) or 0
+  -- 单键 F12（AHK 在 RButton Up 后发送）或旧三修饰组合键都接受；
+  -- 组合键的 key:repr() 是 Shift+Control+Alt+F12，不能只比 "F12"。
+  if not repr:find("F12", 1, true) then return 2 end
+  if mod ~= 0 and mod ~= 13 then return 2 end
   local raw = ctx.input or ""
   if raw == "" then return 2 end
   local sel = nil
@@ -1261,6 +1264,15 @@ function delete_candidate_processor(key, env)
     phrase_map = nil
   end
   add_blocked(raw, text)
+  -- 诊断留痕：记录本次真正处理的输入码/候选/注释，便于无界面核对右键命中了哪条词。
+  -- 注意 filter 阶段 get_selected_candidate() 为 nil，只有 processor 阶段可靠，
+  -- 故此前设想的「filter 落盘 + AHK 读文件兜底」不可靠，已废弃。
+  -- 屏蔽表只负责「过滤显示」；删源文件一律由本 processor 按键时完成，
+  -- 避免旧屏蔽项在重新写入学习库时把新词误删。
+  pcall(function()
+    local f = io.open(get_user_dir() .. "/state/highlighted.txt", "w")
+    if f then f:write(raw, "\t", text, "\t", cm, "\n"); f:close() end
+  end)
   if handled then
     -- 不在 processor 回调里 ctx:clear()：实测会破坏 librime 内部 composition 状态导致崩溃。
     -- 屏蔽表已即时落盘，promote_dynamic 每次翻译重读，下一次翻译即不再出现该词。

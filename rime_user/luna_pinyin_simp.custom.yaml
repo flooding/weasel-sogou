@@ -51,7 +51,7 @@ patch:
     - lua_processor@caps_shift_helper
     - lua_processor@v_mode_processor
     - lua_processor@auto_url_email_processor
-    # 右键删词：AHK 在 WeaselPanel 上拦右键后发 Ctrl+Alt+Shift+F12，
+    # 右键删词：AHK 在 WeaselPanel 上「松开右键」后发单键 F12，
     # 该 processor 处理自定义词库候选；其余交还 key_binder 转 Shift+Delete 原生删词。
     - lua_processor@delete_candidate_processor
     - ascii_composer

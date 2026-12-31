@@ -140,7 +140,7 @@ RIME_FILES = [
     "custom_phrase.txt", "sogou_phrase.txt", "last_pick.txt", "rime.lua",
     "编辑自定义短语.bat", "启动小狼毫控制台.bat",
 ]
-RIME_DIRS = ["luna_pinyin.userdb", "english.userdb", "blocked_candidates.txt", "控制台"]
+RIME_DIRS = ["luna_pinyin.userdb", "english.userdb", "blocked_candidates.txt", "state", "控制台"]
 CONSOLE_SKIP = {".edge-profile", "__pycache__"}
 
 # ---------------------------------------------------------------- 基础读写
@@ -870,6 +870,15 @@ def restore_initial_state():
     # 文件型词库：只留注释头
     write_text(ue, RESTORE_UE_HEADER)
     write_text(BLOCKED, RESTORE_BLOCKED_HEADER)
+    # 右键删词的诊断/兜底状态一并清空，避免恢复后残留旧请求
+    for name in ("rightclick.log", "highlighted.txt"):
+        p = os.path.join(USER_DIR, "state", name)
+        if os.path.exists(p):
+            shutil.copy2(p, os.path.join(bk, "state_" + name))
+            try:
+                os.remove(p)
+            except OSError:
+                pass
     if os.path.exists(LAST_PICK):
         lines = read_text(LAST_PICK).split("\n")
         comment = [ln for ln in lines if ln.strip().startswith("#")] or [RESTORE_LP_HEADER.rstrip("\n")]
