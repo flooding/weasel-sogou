@@ -1223,7 +1223,16 @@ function promote_dynamic(input, env)
       table.insert(rest, cand)
     end
   end
-  -- 1) 最近选过的候选永远第 1（哪怕是普通词、自定义短语或动态日期）
+  -- 1) 用户亲自上屏学会的串（「我的词」/「网址邮箱」）优先于普通选词记忆。
+  --    否则 last_pick 里的 loo→咯哦 会把中文候选钉在第 1，学会的 loomy 永远排第 2；
+  --    再按空格上屏又强化一次记忆，形成自锁循环。这是规则层修复，对所有学会的串一并生效。
+  --    picked_cand 本身是动态候选（用户选过的日期/自定义串）时保持原第 1 语义。
+  if picked_cand and not is_dynamic(picked_cand) then
+    for _, cand in ipairs(top) do
+      local cm = cand.comment or ""
+      if (cm == "我的词" or cm == "网址邮箱") and keep(cand) then yield(cand) end
+    end
+  end
   if picked_cand and keep(picked_cand) then yield(picked_cand) end
   -- 2) 其余按：动态/自定义短语 → 纠错单字 → 原顺序
   for _, cand in ipairs(top) do
