@@ -1,5 +1,7 @@
 # Weasel 外观：搜狗输入法暗色风格（竖排候选 + 顶部拼音 + 橙色高亮）
 patch:
+  # 右键删词前提：鼠标悬停自动高亮所指候选，右键经 AHK 转为内部删词键
+  "style/hover_type": hilite
   "style/horizontal": false            # 候选词竖排：自上而下逐项排列
   "style/inline_preedit": false        # 拼音显示在候选窗顶部一行（与搜狗一致）
   "style/layout/min_width": 120

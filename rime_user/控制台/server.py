@@ -86,6 +86,7 @@ SIMP_CUSTOM = os.path.join(USER_DIR, "luna_pinyin_simp.custom.yaml")
 CUSTOM_PHRASE = os.path.join(USER_DIR, "custom_phrase.txt")
 SOGOU_PHRASE = os.path.join(USER_DIR, "sogou_phrase.txt")
 LAST_PICK = os.path.join(USER_DIR, "last_pick.txt")
+BLOCKED = os.path.join(USER_DIR, "blocked_candidates.txt")
 SYMBOLS_DICT = os.path.join(USER_DIR, "sogou_symbols.dict.yaml")
 USER_DICT = os.path.join(USER_DIR, "sogou_user.dict.yaml")
 USERDB_DIR = os.path.join(USER_DIR, "luna_pinyin.userdb")
@@ -139,7 +140,7 @@ RIME_FILES = [
     "custom_phrase.txt", "sogou_phrase.txt", "last_pick.txt", "rime.lua",
     "编辑自定义短语.bat", "启动小狼毫控制台.bat",
 ]
-RIME_DIRS = ["luna_pinyin.userdb", "english.userdb", "控制台"]
+RIME_DIRS = ["luna_pinyin.userdb", "english.userdb", "blocked_candidates.txt", "控制台"]
 CONSOLE_SKIP = {".edge-profile", "__pycache__"}
 
 # ---------------------------------------------------------------- 基础读写
@@ -834,6 +835,7 @@ def lastpick_op(action, data):
 
 RESTORE_UE_HEADER = "# 网址邮箱词库（自动学习；一行一条完整网址/邮箱，可手动清空恢复初始状态）\n"
 RESTORE_LP_HEADER = "# 小狼毫 最近选词记忆（自动生成）：每行 输入串<Tab>上次选中的候选文字\n"
+RESTORE_BLOCKED_HEADER = "# 右键删词屏蔽表（每行：输入码<Tab>候选文本；控制台可清空恢复初始状态）\n"
 
 
 def _restore_backup_dir():
@@ -852,7 +854,7 @@ def restore_initial_state():
     ts = time.strftime("%Y%m%d-%H%M%S")
     bk = _restore_backup_dir()
     ue = os.path.join(USER_DIR, "url_email_user.txt")
-    for p in (ue, LAST_PICK):
+    for p in (ue, LAST_PICK, BLOCKED):
         if os.path.exists(p):
             shutil.copy2(p, os.path.join(bk, os.path.basename(p)))
     dbs = []
@@ -867,6 +869,7 @@ def restore_initial_state():
     time.sleep(0.9)
     # 文件型词库：只留注释头
     write_text(ue, RESTORE_UE_HEADER)
+    write_text(BLOCKED, RESTORE_BLOCKED_HEADER)
     if os.path.exists(LAST_PICK):
         lines = read_text(LAST_PICK).split("\n")
         comment = [ln for ln in lines if ln.strip().startswith("#")] or [RESTORE_LP_HEADER.rstrip("\n")]
@@ -887,7 +890,7 @@ def restore_initial_state():
             moved.append(name + "(内容清空)")
     res = do_deploy()
     tail = "服务已重启" if is_server_running() else "服务未检测到，请手动重启"
-    return ("已恢复初始状态：网址邮箱学习库、选词记忆、中文/英文用户词典均已重置（%s）；"
+    return ("已恢复初始状态：网址邮箱学习库、选词记忆、右键删词屏蔽表、中文/英文用户词典均已重置（%s）；"
             "旧数据备份在 %s；部署%s；%s" %
             ("、".join(moved) if moved else "无用户词典需清理", bk,
              "成功" if res.get("ok") else "未确认", tail))

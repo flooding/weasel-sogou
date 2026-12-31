@@ -1173,6 +1173,104 @@ local function utf8_len(s)
   return n
 end
 
+-- ============================================================
+-- 五·补、右键删词（搜狗风格）：候选屏蔽表 + 用户词典原生删词
+-- 交互链：weasel.custom.yaml 开 "style/hover_type": hilite（悬停自动高亮）
+--   → myhotkey.ahk 在 WeaselPanel 候选窗上拦右键，发 Ctrl+Alt+Shift+F12
+--   → delete_candidate_processor：
+--       · 本项目文本文件生成的候选（「我的词」/「网址邮箱」/「短语」）→ 从源文件删行
+--       · 其余候选 → 交还 key_binder 转成 Shift+Delete，由 Rime 原生删用户词典词条
+--   → 两者都记入 blocked_candidates.txt，promote_dynamic 即时过滤（含码表原有词）
+-- 屏蔽表每行「输入码<Tab>候选文本」，只在该输入码下屏蔽，避免误伤别处同形词。
+-- ============================================================
+local BLOCKED_FILE = "blocked_candidates.txt"
+
+local function load_blocked()
+  local t = {}
+  local f = io.open(get_user_dir() .. "/" .. BLOCKED_FILE, "r")
+  if not f then return t end
+  for line in f:lines() do
+    local s = line:gsub("\r$", ""):gsub("^%s*(.-)%s*$", "%1")
+    if s ~= "" and s:sub(1, 1) ~= "#" and s:sub(1, 1) ~= ";" then
+      local code, text = s:match("^([^\t]+)\t(.+)$")
+      if code and text then t[code .. "\t" .. text] = true end
+    end
+  end
+  f:close()
+  return t
+end
+
+local function add_blocked(code, text)
+  local k = code .. "\t" .. text
+  if load_blocked()[k] then return false end
+  local f = io.open(get_user_dir() .. "/" .. BLOCKED_FILE, "a")
+  if not f then return false end
+  f:write(k, "\n")
+  f:close()
+  return true
+end
+
+local function remove_line(path, pred)
+  local f = io.open(path, "r")
+  if not f then return false end
+  local lines, changed = {}, false
+  for line in f:lines() do
+    local s = line:gsub("\r$", ""):gsub("^%s*(.-)%s*$", "%1")
+    if s ~= "" and s:sub(1, 1) ~= "#" and s:sub(1, 1) ~= ";" and pred(s) then
+      changed = true
+    else
+      table.insert(lines, line)
+    end
+  end
+  f:close()
+  if not changed then return false end
+  local g = io.open(path, "w")
+  if not g then return false end
+  for _, l in ipairs(lines) do g:write(l, "\n") end
+  g:close()
+  return true
+end
+
+function delete_candidate_processor(key, env)
+  local ctx = env and env.engine and env.engine.context
+  if not ctx then return 2 end
+  local repr = key:repr()
+  -- key:repr() 对组合键返回完整修饰名（如 Shift+Control+Alt+F12），不能只比 "F12"
+  if (tonumber(key.modifier) or 0) ~= 13 or not (repr or ""):find("F12", 1, true) then return 2 end
+  local raw = ctx.input or ""
+  if raw == "" then return 2 end
+  local sel = nil
+  pcall(function() sel = ctx:get_selected_candidate() end)
+  if not sel then return 2 end
+  local text = sel.text or ""
+  if text == "" then return 2 end
+  local typ, cm = "", ""
+  pcall(function() typ = sel.type or ""; cm = sel.comment or "" end)
+  local handled = false
+  if typ == "auto_url_email_user" and (cm == "我的词" or cm == "网址邮箱") then
+    handled = remove_line(get_user_dir() .. "/url_email_user.txt",
+                          function(s) return s == text end)
+    url_email_user = nil
+  elseif typ == "sogou_phrase" then
+    handled = remove_line(get_user_dir() .. "/sogou_phrase.txt", function(s)
+      local rest = s:match("^[^,=]+,%s*%d+%s*=(.*)$")
+      if not rest then return false end
+      rest = rest:gsub("^%s*", ""):gsub("^#%s*", "")
+      return rest == text
+    end)
+    phrase_map = nil
+  end
+  add_blocked(raw, text)
+  if handled then
+    -- 不在 processor 回调里 ctx:clear()：实测会破坏 librime 内部 composition 状态导致崩溃。
+    -- 屏蔽表已即时落盘，promote_dynamic 每次翻译重读，下一次翻译即不再出现该词。
+    return 1
+  end
+  -- 用户词典 / 码表 / 静态补全：交还 key_binder（Control+Alt+Shift+F12 → Shift+Delete），
+  -- 由 Rime 原生删词；屏蔽表保证即使码表原有词也不再显示。
+  return 2
+end
+
 local function is_dynamic(cand)
   local c = cand.comment or ""
   -- 「网址邮箱」/「我的词」= 自动学习词库 / 编码映射：亲自输入过或主动配过的完整串，
@@ -1194,6 +1292,8 @@ function promote_dynamic(input, env)
     connect_commit(eng, ctx)
   end
   local typo = is_typo_input(raw)
+  -- 右键删词屏蔽表：文件小，每次翻译重读，删词后即时生效（含控制台清空后）
+  local blocked = load_blocked()
 
   -- 上一次为这个输入选中的候选文字（若有），本次强制排第 1
   -- V 模式菜单/符号表顺序固定，不受选词记忆影响
@@ -1206,6 +1306,7 @@ function promote_dynamic(input, env)
 
   local function keep(cand)
     if seen[cand.text] then return false end
+    if blocked[raw .. "\t" .. cand.text] then return false end
     seen[cand.text] = true
     return true
   end
@@ -1414,4 +1515,5 @@ return {
   v_mode_processor = v_mode_processor,
   caps_shift_helper = caps_shift_helper,
   promote_dynamic = promote_dynamic,
+  delete_candidate_processor = delete_candidate_processor,
 }
