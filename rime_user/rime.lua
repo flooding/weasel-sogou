@@ -321,7 +321,9 @@ function auto_url_email(input, seg)
   -- 刻意不参与 auto_url_email_processor 的形态二唯一直上判定，避免误顶拼音候选。
   if #input >= 2 and input:match("^[a-z0-9.@_+-]+$") then
     if url_email_static == nil then url_email_static = load_url_email_static() end
-    if url_email_user == nil then url_email_user = load_url_email_user() end
+    -- 动态学习库由 processor / 其它会话随时写盘，进程内缓存会滞后（换会话、服务状态变化都可能
+    -- 让"刚学会的串"不进候选）。文件 ≤200 行，每次翻译重读一次，开销可忽略。
+    url_email_user = load_url_email_user()
     local seen = {}
     local n = 0
     for _, src in ipairs({ { url_email_static, "网址补全" }, { url_email_user, "网址邮箱" } }) do
@@ -329,6 +331,7 @@ function auto_url_email(input, seg)
         if not seen[text] and text ~= input and text:sub(1, #input):lower() == input then
           seen[text] = true
           local c = Candidate("auto_url_email_user", seg.start, seg._end, text, src[2])
+          -- quality 实测不影响 Lua 候选排序；「网址邮箱」类由 promote_dynamic 置顶
           pcall(function() c.quality = 60 end)
           yield(c)
           n = n + 1
@@ -1091,7 +1094,10 @@ end
 
 local function is_dynamic(cand)
   local c = cand.comment or ""
-  return c == "日期" or c == "时间" or c == "星期" or c == "短语"
+  -- 「网址邮箱」= 自动学习词库 / 编码映射：亲自输入过或主动配过的完整串，
+  -- 提到候选最前，使"敲前几个字母 + 空格"就能上屏。静态词库「网址补全」不参与置顶，
+  -- 避免 bai/git 这类恰好也是词库前缀的拼音被网址抢位。
+  return c == "日期" or c == "时间" or c == "星期" or c == "短语" or c == "网址邮箱"
 end
 
 function promote_dynamic(input, env)
@@ -1269,11 +1275,19 @@ function url_email_mode_processor(key, env)
   -- 只在这串确实是词库里某条网址的前缀时才转英文态：
   -- 否则打拼音 nihao 再按 . 会被误当网址，中文句号就出不来了。
   if url_email_static == nil then url_email_static = load_url_email_static() end
-  if url_email_user == nil then url_email_user = load_url_email_user() end
+  url_email_user = load_url_email_user()
+  -- 除「整条网址的前缀」外，也认「域名片段」的前缀：学会 lirenyi@outlook.com 后，
+  -- 输入 outlook. 同样应转英文态；www.baidu.com 也允许直接敲 baidu.com。
+  local function domain_of(text)
+    local s = text:match("^%a[%w+.-]*://(.-)$") or text:match("^www%.(.-)$")
+      or text:match("^[^@]+@(.-)$") or text
+    return (s:gsub("/.*$", "")):lower()
+  end
   local looks_url = false
   for _, src in ipairs({ url_email_static, url_email_user }) do
     for _, text in ipairs(src) do
-      if text:sub(1, #inp):lower() == inp then looks_url = true; break end
+      local d = domain_of(text)
+      if text:sub(1, #inp):lower() == inp or d:sub(1, #inp) == inp then looks_url = true; break end
     end
     if looks_url then break end
   end
